@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.brave",
+	"version": "0.1.0",
+	"title": "Brave Search",
+	"description": "Search the web with Brave and read public articles as Markdown.",
+	"icon": "search",
+	"requires": ["pi.harness", "pi.secrets"]
+}

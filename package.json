@@ -16,6 +16,9 @@
 			"plugins/*"
 		]
 	},
+	"exports": {
+		"./brave-search/contract": "./plugins/brave-search/contract.ts"
+	},
 	"engines": {
 		"node": ">=26.15.1"
 	},

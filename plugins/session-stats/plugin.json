@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.stats",
+	"version": "0.1.0",
+	"title": "Session Stats",
+	"description": "Put controls above statistics in the composer footer and show latest and average output speed.",
+	"icon": "history",
+	"requires": ["pi.sessions", "pi.transcript"]
+}

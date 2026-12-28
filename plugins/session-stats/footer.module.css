@@ -1,0 +1,29 @@
+.controls {
+	order: -1;
+	flex: 0 0 100%;
+	min-inline-size: 0;
+	display: flex;
+	align-items: baseline;
+	gap: inherit;
+	overflow: visible;
+}
+
+.rate {
+	margin-inline-start: var(--semantic-dimension-space-gap-small);
+	white-space: nowrap;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (width < 48rem) {
+	.average {
+		display: none;
+	}
+}
+
+@container (inline-size <= 26rem) {
+	.average {
+		display: none;
+	}
+}

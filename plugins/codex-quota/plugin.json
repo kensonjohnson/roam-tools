@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.quota",
+	"version": "0.1.0",
+	"title": "Codex Quota",
+	"description": "Show weekly Codex subscription quota remaining and time to reset in the composer footer.",
+	"icon": "history",
+	"requires": ["pi.providers", "pi.transcript"]
+}

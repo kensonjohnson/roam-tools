@@ -1,0 +1,18 @@
+.quota {
+	margin-inline-start: var(--semantic-dimension-space-gap-small);
+	white-space: nowrap;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (width < 48rem) {
+	.reset {
+		display: none;
+	}
+}
+
+@container (inline-size <= 26rem) {
+	.reset {
+		display: none;
+	}
+}

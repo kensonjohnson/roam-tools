@@ -18,7 +18,8 @@
 	},
 	"exports": {
 		"./brave-search/contract": "./plugins/brave-search/contract.ts",
-		"./codex-quota/contract": "./plugins/codex-quota/contract.ts"
+		"./codex-quota/contract": "./plugins/codex-quota/contract.ts",
+		"./browser-tools/contract": "./plugins/browser-tools/contract.ts"
 	},
 	"engines": {
 		"node": ">=26.15.1"

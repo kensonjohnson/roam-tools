@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.browser",
+	"version": "0.1.0",
+	"title": "Browser Tools",
+	"description": "Drive session-owned headless Chromium on This device. Only a person can open a window for manual steps.",
+	"icon": "public",
+	"requires": ["pi.harness", "pi.environments", "pi.transcript"]
+}

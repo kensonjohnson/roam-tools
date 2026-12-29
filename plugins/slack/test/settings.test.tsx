@@ -24,6 +24,8 @@ it("only admins can start Slack sign-in and the form asks for a client ID, not a
 	const page = await componentPage({ as: "admin" });
 	const thing = await page.make(Connection);
 	page.render(<Panel workspace={page.team} thing={thing} />);
+	await page.screen.findByText(/Already have a Slack app from Pi CLI/);
+	await page.screen.findByText(/private channels, DMs and files/);
 	const create = await page.screen.findByRole("link", { name: "Create a read-only Slack app" });
 	assert.ok(create.getAttribute("href")?.startsWith("https://api.slack.com/apps?"));
 	await page.user.click(await page.screen.findByRole("button", { name: "Sign in to Slack" }));

@@ -1,173 +1,143 @@
-import type { Message, Request, Result } from "./contract.ts";
+import { channels, type Match, type Message, type Request, type Result } from "./contract.ts";
+import { fileInfo, safeLink } from "./files.ts";
+import { methods, record, SlackError, slack } from "./transport.ts";
 
-type Failure = Extract<Result, { kind: "error" }>;
-export class SlackError extends Error {
-	readonly failure: Failure;
-	constructor(code: Failure["code"], retryAfter?: number) {
-		super(code);
-		this.failure = { kind: "error", code, ...(retryAfter === undefined ? {} : { retryAfter }) };
-	}
-}
-export function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-const methods = {
-	search: "assistant.search.context",
-	history: "conversations.history",
-	thread: "conversations.replies",
-} as const;
-type Method = (typeof methods)[keyof typeof methods] | "oauth.v2.access";
-function failure(error: unknown): SlackError {
-	switch (error) {
-		case "missing_scope":
-		case "no_permission":
-			return new SlackError("missing_scope");
-		case "channel_not_found":
-		case "not_in_channel":
-		case "thread_not_found":
-			return new SlackError("not_found");
-		case "invalid_auth":
-		case "token_revoked":
-		case "token_expired":
-		case "account_inactive":
-		case "invalid_refresh_token":
-			return new SlackError("reconnect");
-		case "ratelimited":
-		case "rate_limited":
-			return new SlackError("rate_limited");
-		default:
-			return new SlackError("slack_error");
-	}
-}
-
-// No generic proxy: four fixed Slack methods, never follow a redirect with a credential.
-export async function slack(method: Method, body: URLSearchParams | string, signal?: AbortSignal, token?: string) {
-	const timeout = AbortSignal.timeout(10000);
-	const stop = signal ? AbortSignal.any([timeout, signal]) : timeout;
-	try {
-		stop.throwIfAborted();
-		const get = method === "conversations.history" || method === "conversations.replies";
-		const response = await fetch(`https://slack.com/api/${method}${get ? `?${body}` : ""}`, {
-			method: get ? "GET" : "POST",
-			...(get ? {} : { body }),
-			signal: stop,
-			redirect: "error",
-			headers: {
-				...(token ? { Authorization: `Bearer ${token}` } : {}),
-				"Content-Type":
-					typeof body === "string" ? "application/json; charset=utf-8" : "application/x-www-form-urlencoded",
-			},
-		});
-		if (!response.ok || !response.body) {
-			await response.body?.cancel();
-			if (response.status === 429) {
-				const retry = response.headers.get("retry-after");
-				throw new SlackError("rate_limited", retry && /^\d{1,7}$/.test(retry) ? Number(retry) : undefined);
-			}
-			throw new SlackError("slack_error");
-		}
-		let size = 0;
-		const chunks: Uint8Array[] = [];
-		for await (const chunk of response.body) {
-			size += chunk.byteLength;
-			if (size > 1024 * 1024) throw new SlackError("too_large");
-			chunks.push(chunk);
-		}
-		stop.throwIfAborted();
-		const data: unknown = JSON.parse(Buffer.concat(chunks).toString());
-		if (!record(data) || typeof data.ok !== "boolean") throw new SlackError("bad_response");
-		if (!data.ok) throw failure(data.error);
-		return data;
-	} catch (error) {
-		if (signal?.aborted) throw new SlackError("cancelled");
-		if (timeout.aborted) throw new SlackError("timeout");
-		if (error instanceof SlackError) throw error;
-		throw new SlackError(error instanceof SyntaxError ? "bad_response" : "network");
-	}
-}
+type Messages = Extract<Request, { kind: "search" | "history" | "thread" }>;
 function ts(value: unknown): value is string {
 	return typeof value === "string" && /^\d{1,16}\.\d{1,9}$/.test(value);
 }
-function message(raw: unknown, request: Request, team: string): Message {
-	if (!record(raw)) throw new SlackError("bad_response");
-	const search = request.kind === "search";
-	const channel = search ? raw.channel_id : request.channel;
-	const stamp = search ? raw.message_ts : raw.ts;
-	const user = search ? raw.author_user_id : raw.user;
-	const text = search ? raw.content : raw.text;
-	if (
-		typeof channel !== "string" ||
-		!/^C[A-Z0-9]{1,31}$/.test(channel) ||
-		!ts(stamp) ||
-		(search && raw.team_id !== undefined && raw.team_id !== team)
-	)
-		throw new SlackError("bad_response");
+function channelId(value: unknown): value is string {
+	return typeof value === "string" && /^[CDG][A-Z0-9]{1,31}$/.test(value);
+}
+function conversation(input: Exclude<Messages, { kind: "search" }>) {
+	let channel = input.channel;
+	let stamp = input.kind === "thread" ? input.ts : undefined;
+	if (!channelId(channel)) {
+		const url = URL.parse(channel);
+		const match = url && /^\/archives\/([CDG][A-Z0-9]+)\/p(\d{10})(\d{6})\/?$/.exec(url.pathname);
+		if (!url || !safeLink(channel) || !match) throw new SlackError("invalid_conversation");
+		channel = match[1]!;
+		if (input.kind === "thread") stamp ??= url.searchParams.get("thread_ts") ?? `${match[2]}.${match[3]}`;
+	}
+	if (!channelId(channel) || (input.kind === "thread" && !ts(stamp))) throw new SlackError("invalid_conversation");
+	return { channel, stamp };
+}
+function entry(raw: unknown, team: string) {
+	if (!record(raw) || (raw.team_id !== undefined && raw.team_id !== team)) throw new SlackError("bad_response");
+	return raw;
+}
+function message(raw: Record<string, unknown>, historyChannel?: string): Message {
+	const channel = historyChannel ?? raw.channel_id;
+	const stamp = historyChannel ? raw.ts : raw.message_ts;
+	if (!channelId(channel) || !ts(stamp)) throw new SlackError("bad_response");
+	const text = historyChannel ? raw.text : raw.content;
+	const user = historyChannel ? raw.user : raw.author_user_id;
 	const item: Message = {
 		channel,
 		ts: stamp,
-		text: typeof text === "string" ? text.slice(0, 3000) : "",
-		truncated: typeof text !== "string" || text.length > 3000,
+		text: typeof text === "string" ? text.slice(0, 12000) : "",
+		truncated: typeof text !== "string" || text.length > 12000,
 	};
 	if (typeof user === "string" && /^[A-Z0-9]{1,32}$/.test(user)) item.user = user;
+	if (typeof raw.author_name === "string") item.author = raw.author_name.slice(0, 256);
+	if (typeof raw.channel_name === "string") item.channelName = raw.channel_name.slice(0, 256);
+	if (typeof raw.is_author_bot === "boolean") item.bot = raw.is_author_bot;
+	if (typeof raw.reply_count === "number" && Number.isSafeInteger(raw.reply_count) && raw.reply_count >= 0)
+		item.replies = raw.reply_count;
+	if (Array.isArray(raw.files)) {
+		item.files = raw.files.slice(0, 10).map(fileInfo);
+		item.truncated ||= raw.files.length > 10 || item.files.some((f) => f.truncated);
+	}
 	if (ts(raw.thread_ts)) item.thread = raw.thread_ts;
-	if (search && typeof raw.permalink === "string" && raw.permalink.length <= 1024) {
-		const url = URL.parse(raw.permalink);
-		if (
-			url?.protocol === "https:" &&
-			url.hostname.endsWith(".slack.com") &&
-			!url.port &&
-			url.pathname === `/archives/${channel}/p${stamp.replace(".", "")}`
-		) {
+	const link = safeLink(raw.permalink);
+	if (link && typeof raw.permalink === "string") {
+		const url = new URL(raw.permalink);
+		if (url.pathname === `/archives/${channel}/p${stamp.replace(".", "")}`) {
 			const parent = url.searchParams.get("thread_ts");
 			if (ts(parent)) item.thread = parent;
-			item.permalink = url.origin + url.pathname + (item.thread ? `?thread_ts=${item.thread}` : "");
+			item.permalink = link + (item.thread ? `?thread_ts=${item.thread}` : "");
 		}
 	}
 	return item;
 }
+function match(raw: Record<string, unknown>, type: "files" | "channels" | "users"): Match {
+	const item: Match = { truncated: false };
+	const link = safeLink(raw.permalink);
+	if (link) item.permalink = link;
+	const id =
+		type === "files"
+			? raw.file_id
+			: type === "channels"
+				? (raw.channel_id ?? link?.match(/\/archives\/(C[A-Z0-9]+)$/)?.[1])
+				: raw.user_id;
+	if (typeof id === "string" && /^[A-Z0-9]{1,32}$/.test(id)) item.id = id;
+	if (typeof raw.author_user_id === "string" && /^[A-Z0-9]{1,32}$/.test(raw.author_user_id))
+		item.user = raw.author_user_id;
+	for (const [key, value] of Object.entries({
+		name: raw.name ?? raw.display_name,
+		title: raw.title,
+		fileType: raw.file_type,
+		content: raw.content,
+		topic: raw.topic,
+		purpose: raw.purpose,
+		author: raw.author_name,
+	})) {
+		if (typeof value !== "string") continue;
+		const max = key === "content" ? 3000 : 256;
+		item.truncated ||= value.length > max;
+		Object.assign(item, { [key]: value.slice(0, max) });
+	}
+	return item;
+}
 export async function readMessages(
-	input: Request,
+	input: Messages,
 	team: string,
 	access: string,
 	signal?: AbortSignal,
 ): Promise<Result> {
-	const limit = input.limit ?? 10;
-	if (input.kind === "search" && !input.query.trim()) throw new SlackError("invalid_query");
-	const body =
-		input.kind === "search"
-			? JSON.stringify({
-					query: input.query.trim(),
-					limit,
-					cursor: input.cursor,
-					content_types: ["messages"],
-					channel_types: ["public_channel"],
-				})
-			: new URLSearchParams({
-					channel: input.channel,
-					limit: String(limit),
-					...(input.kind === "thread" ? { ts: input.ts } : {}),
-					...(input.cursor ? { cursor: input.cursor } : {}),
-				});
+	const search = input.kind === "search";
+	const limit = input.limit ?? (search ? 20 : 100);
+	if (search && !input.query.trim()) throw new SlackError("invalid_query");
+	const target = search ? undefined : conversation(input);
+	const types = search ? (input.contentTypes ?? ["messages"]) : ["messages"];
+	const body = search
+		? JSON.stringify({
+				query: input.query.trim(),
+				limit,
+				cursor: input.cursor,
+				content_types: types,
+				channel_types: input.channelTypes ?? channels,
+			})
+		: new URLSearchParams({
+				channel: target!.channel,
+				limit: String(limit),
+				...(target?.stamp ? { ts: target.stamp } : {}),
+				...(input.cursor ? { cursor: input.cursor } : {}),
+			});
 	const data = await slack(methods[input.kind], body, signal, access);
-	// Reject an echoed key before truncation can turn it into an undetectable fragment.
-	const serialized = JSON.stringify(data);
-	if (serialized.includes(access) || /xox(?:[abprs]-|e[.-])[\w.-]{8,}/.test(serialized))
-		throw new SlackError("bad_response");
-	const results = input.kind === "search" ? data.results : data;
-	if (!record(results) || !Array.isArray(results.messages)) throw new SlackError("bad_response");
+	const results = search ? data.results : data;
+	if (!record(results)) throw new SlackError("bad_response");
 	const meta = record(data.response_metadata) ? data.response_metadata : {};
 	const cursor = meta.next_cursor;
 	if (cursor != null && (typeof cursor !== "string" || cursor.length > 1024)) throw new SlackError("bad_response");
-	const messages = results.messages.slice(0, limit).map((value) => message(value, input, team));
-	const more = Boolean(
-		cursor || data.has_more || meta.page_limit_reached || data.page_limit_reached || results.messages.length > limit,
-	);
-	return {
+	const result: Extract<Result, { kind: "messages" }> = {
 		kind: "messages",
 		team,
-		messages,
+		messages: [],
+		hasMore: Boolean(cursor || data.has_more || meta.page_limit_reached || data.page_limit_reached),
+		truncated: false,
 		...(cursor ? { nextCursor: cursor } : {}),
-		hasMore: more,
-		truncated: more || messages.some((m) => m.truncated),
 	};
+	for (const type of ["messages", "files", "channels", "users"] as const) {
+		if (!types.includes(type)) continue;
+		const rows = results[type] ?? (search ? [] : undefined);
+		if (!Array.isArray(rows)) throw new SlackError("bad_response");
+		result.hasMore ||= rows.length > limit;
+		const page = rows.slice(0, limit).map((raw) => entry(raw, team));
+		if (type === "messages") result.messages = page.map((row) => message(row, target?.channel));
+		else result[type] = page.map((row) => match(row, type));
+		result.truncated ||= result[type]!.some((row) => row.truncated);
+	}
+	result.truncated ||= result.hasMore;
+	return result;
 }

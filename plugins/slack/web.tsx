@@ -31,34 +31,42 @@ export function Settings({ held, thing, readOnly }: ThingSettingsProps<typeof Co
 	const manage = readOnly ? undefined : held.can.manage;
 	const { team } = held.data;
 	const forThing = useMemo(
-		() => manage && { thing, start: (_method: string, ctx: Context) => manage.startSignIn({}, ctx) },
-		[manage, thing],
+		() =>
+			manage && {
+				thing,
+				...(team ? { target: "reconnect" } : {}),
+				start: (_method: string, ctx: Context) => manage.startSignIn({}, ctx),
+			},
+		[manage, thing, team],
 	);
 	return (
 		<Stack gap="small">
 			<Text>{t("note")}</Text>
 			<Text>{team ? t("connected", team) : t("absent")}</Text>
-			{manage &&
-				forThing &&
-				(team ? (
-					<Button disabled={action.pending} onClick={() => void action.run((ctx) => manage.disconnect({}, ctx))}>
-						{t("disconnect")}
-					</Button>
-				) : (
-					<>
+			{manage && forThing && (
+				<>
+					{!team && <Text>{t("hint")}</Text>}
+					<SignInForm
+						name="Slack"
+						flow={flow}
+						label={team ? t("reconnect") : t("signIn")}
+						forThing={forThing}
+						onDone={(attempt) => void action.run((ctx) => manage.signIn({ attempt }, ctx))}
+					/>
+					{team ? (
+						<Button
+							disabled={action.pending}
+							onClick={() => void action.run((ctx) => manage.disconnect({}, ctx))}
+						>
+							{t("disconnect")}
+						</Button>
+					) : (
 						<a href={createAppUrl()} target="_blank" rel="noopener noreferrer">
 							{t("create")}
 						</a>
-						<Text>{t("hint")}</Text>
-						<SignInForm
-							name="Slack"
-							flow={flow}
-							label={t("signIn")}
-							forThing={forThing}
-							onDone={(attempt) => void action.run((ctx) => manage.signIn({ attempt }, ctx))}
-						/>
-					</>
-				))}
+					)}
+				</>
+			)}
 			<ErrorLine text={action.error} />
 		</Stack>
 	);

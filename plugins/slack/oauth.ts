@@ -1,12 +1,20 @@
 import { createHash, randomBytes } from "node:crypto";
 import { listenForLoopbackSignIn, waitForLoopbackSignIn } from "@earendil-works/pi-roam/v1/server";
 import { type CredentialFlow, returnPageHtml } from "@earendil-works/pi-roam/v1/server/auth";
-import { record, SlackError, slack } from "./api.ts";
 import { flow } from "./contract.ts";
 import { redirectUrl, scopes } from "./manifest.ts";
 import { messages } from "./messages.ts";
+import { record, SlackError, slack } from "./transport.ts";
 
-export type Grant = { client: string; team: string; user: string; access: string; refresh?: string; expires?: number };
+export type Grant = {
+	client: string;
+	team: string;
+	name?: string;
+	user: string;
+	access: string;
+	refresh?: string;
+	expires?: number;
+};
 const clientPattern = /^\d{1,32}\.\d{1,32}$/;
 function token(value: unknown): value is string {
 	return typeof value === "string" && /^[!-~]{1,4096}$/.test(value);
@@ -14,6 +22,7 @@ function token(value: unknown): value is string {
 export function validGrant(value: unknown): value is Grant {
 	return (
 		record(value) &&
+		(value.name === undefined || (typeof value.name === "string" && value.name.length <= 256)) &&
 		typeof value.client === "string" &&
 		clientPattern.test(value.client) &&
 		typeof value.team === "string" &&
@@ -25,7 +34,7 @@ export function validGrant(value: unknown): value is Grant {
 			(token(value.refresh) && Number.isSafeInteger(value.expires)))
 	);
 }
-// Slack may return a refreshed user grant nested or at the top level. Never adopt a bot or a broader grant.
+// User grants can be nested or, on refresh, at the top level. Slack enforces scopes per method.
 export function grant(data: Record<string, unknown>, client: string, old?: Grant): Grant {
 	const user = record(data.authed_user) ? data.authed_user : old && data.token_type === "user" ? data : undefined;
 	const team = record(data.team) ? data.team.id : data.team === undefined ? old?.team : undefined;
@@ -34,10 +43,8 @@ export function grant(data: Record<string, unknown>, client: string, old?: Grant
 	const id = user.id ?? old?.user;
 	if (typeof team !== "string" || typeof id !== "string" || (old && (old.team !== team || old.user !== id)))
 		throw new SlackError("reconnect");
-	const granted = typeof user.scope === "string" ? user.scope.split(/[ ,]+/) : [];
-	if (granted.length !== scopes.length || !scopes.every((s) => granted.includes(s)))
-		throw new SlackError("missing_scope");
-	const result: Grant = { team, user: id, client, access: user.access_token };
+	const name = record(data.team) && typeof data.team.name === "string" ? data.team.name.slice(0, 256) : old?.name;
+	const result: Grant = { team, user: id, client, access: user.access_token, ...(name ? { name } : {}) };
 	if (old || user.refresh_token !== undefined || user.expires_in !== undefined) {
 		if (
 			!token(user.refresh_token) ||
@@ -61,15 +68,19 @@ export const signIn: CredentialFlow = {
 	flow,
 	methods: [{ method: "oauth", label: messages.message("signIn") }],
 	failures: "own",
-	async run(interaction, { thing }) {
+	async run(interaction, { thing, target }) {
 		if (!thing) throw new Error("Start sign-in in Slack Reader settings.");
-		const client = (
-			await interaction.prompt({
-				type: "text",
-				message: "Slack app Client ID (not the client secret)",
-				placeholder: "123456.789012",
-			})
-		).trim();
+		const reconnect = record(target) ? target : undefined;
+		const client =
+			typeof reconnect?.client === "string"
+				? reconnect.client
+				: (
+						await interaction.prompt({
+							type: "text",
+							message: "Slack app Client ID (not the client secret)",
+							placeholder: "123456.789012",
+						})
+					).trim();
 		if (!clientPattern.test(client))
 			throw new Error("Use the numeric Client ID in the Slack app’s Basic Information.");
 		const verifier = randomBytes(32).toString("base64url");
@@ -95,7 +106,8 @@ export const signIn: CredentialFlow = {
 			interaction.notify({
 				type: "auth_url",
 				url: url.href,
-				instructions: "Review the Slack workspace and public-channel permissions before allowing access.",
+				instructions:
+					"Review the workspace and permissions, including private conversations, DMs and files, before allowing access.",
 			});
 			const { code } = await waitForLoopbackSignIn({
 				callback,
@@ -115,10 +127,13 @@ export const signIn: CredentialFlow = {
 				new URLSearchParams({ client_id: client, code, code_verifier: verifier, redirect_uri: redirectUrl }),
 				interaction.signal,
 			);
-			return grant(data, client);
+			const value = grant(data, client);
+			if (reconnect && (value.user !== reconnect.user || value.team !== reconnect.team))
+				throw new SlackError("reconnect");
+			return { ...value, previous: typeof reconnect?.previous === "string" ? reconnect.previous : "" };
 		} catch (error) {
-			if (error instanceof SlackError && error.failure.code === "missing_scope")
-				throw new Error("Use a dedicated Slack app with only the two requested user scopes.");
+			if (reconnect && error instanceof SlackError && error.failure.code === "reconnect")
+				throw new Error("Reconnect with the same Slack workspace and user.");
 			throw new Error("Slack sign-in failed. Check the app, redirect URL and workspace approval, then try again.");
 		} finally {
 			await callback.close();

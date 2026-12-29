@@ -1,12 +1,26 @@
 export const redirectUrl = "http://localhost:34119/slack/callback";
-export const scopes = ["search:read.public", "channels:history"];
+export const scopes = [
+	"search:read.public",
+	"search:read.private",
+	"search:read.im",
+	"search:read.mpim",
+	"search:read.files",
+	"channels:read",
+	"channels:history",
+	"groups:read",
+	"groups:history",
+	"im:read",
+	"im:history",
+	"mpim:read",
+	"mpim:history",
+	"files:read",
+];
 export function createAppUrl() {
 	const manifest = {
 		display_information: {
-			name: "Roam Channel Reader",
-			description: "Search and read public channel messages and threads",
+			name: "Roam Workspace Reader",
+			description: "Search and read Slack conversations, threads and files",
 		},
-		settings: { token_rotation_enabled: true },
 		oauth_config: { redirect_urls: [redirectUrl], scopes: { user: scopes }, pkce_enabled: true },
 	};
 	const url = new URL("https://api.slack.com/apps");

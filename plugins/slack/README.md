@@ -1,43 +1,50 @@
 # Slack Reader
 
-Search messages, read recent channel history and follow threads in **public Slack channels only**. Each connection uses one person's Slack access in one workspace. No posting, reactions, edits, deletion, private channels, DMs or file downloads. No Slack SDK or CLI configuration is required.
+The six read-only Slack workflows from Pi CLI, with Roam sign-in and credential storage. Search messages and files, read public and private channels, DMs, group DMs and threads, and inspect or download attachments. No tool posts, edits, reacts to or deletes Slack content.
 
-## Connect a workspace
+## Connect or reuse a Slack app
 
-1. [Enable the collection](../../README.md#install-locally), then enable **Slack Reader** (`kenson.slack`). In the **Settings** of a trusted project or session, add **Slack Reader** as a human Admin. Give the connection a distinctive workspace name. Avoid Global unless all inheriting sessions should have this access.
-2. Select **Create a read-only Slack app** to open a prefilled manifest. Choose the Slack workspace and review the permissions. Use a new, dedicated app: [PKCE](https://docs.slack.dev/authentication/using-pkce/) is a one-way setting, and joining an existing installation can combine scopes. Slack may require workspace admin approval.
-3. In Slack **Basic Information → App Credentials**, copy the **Client ID** (two numbers separated by a dot). Back in Roam, select **Sign in to Slack**, enter that ID, follow the authorization link, and verify the workspace before approving. Never paste a client secret, token, or redirect URL into chat.
-4. Return to Roam and check the displayed Slack team ID. Repeat with a separate connection for another workspace. Each connection stays pinned to its first team even after disconnecting.
+1. [Enable the collection](../../README.md#install-locally) and **Slack Reader** (`kenson.slack`). As a human Admin, add a Slack Reader connection in the Settings of a trusted project or session. Use a separate connection for each Slack workspace or account.
+2. **Already use the CLI extension?** Select **Sign in to Slack** and use the existing app’s **Client ID** from Slack → Basic Information → App Credentials. Skip app creation. If you need a new app, **Create a read-only Slack app** opens a prefilled manifest with the CLI’s scopes. Slack may require workspace administrator approval.
+3. Follow Roam’s authorization link, verify the Slack workspace and permissions, and approve. Return to Roam and check the displayed team ID. Never paste a client secret, token or redirect URL into chat.
 
-If setting up the app manually, enable PKCE and token rotation, register `http://localhost:34119/slack/callback` and request only the `search:read.public` and `channels:history` **user** scopes. No bot scopes. Only one localhost sign-in at a time can use that port. Sign in from the machine running Pi, or use the full returned URL in Roam's native sign-in form if it asks for it. The form checks the sign-in state and exchanges the code on the server.
+Both clients use [PKCE](https://docs.slack.dev/authentication/using-pkce/) and `http://localhost:34119/slack/callback`. Run only one sign-in at a time. Use a browser on the Pi machine or enter the full redirect URL in Roam’s sign-in form if necessary. The app can be shared; the local credentials are not. Roam does not read, copy or change the CLI's credentials.
+
+The requested **user** scopes match the CLI manifest: `search:read.public`, `search:read.private`, `search:read.im`, `search:read.mpim`, `search:read.files`, `channels:read`, `channels:history`, `groups:read`, `groups:history`, `im:read`, `im:history`, `mpim:read`, `mpim:history`, `files:read`. Additional granted scopes do not block sign-in or add tools. Slack enforces access for each request. Private search and some result types may require further consent or scopes.
+
+**Reconnect Slack** reuses the saved Client ID and requires the same Slack workspace and user. It leaves the previous connection selected if sign-in fails. Reconnect after upgrading a public-only connection to request the additional scopes. Roam Secrets stores credentials; expiring tokens refresh on use. **Disconnect** removes local access, not the Slack installation. Revoking the app in Slack can also affect other clients using it.
 
 ## Permissions and privacy
 
-The connection grants **all session agents with Participant or higher** access to the signed-in user's public Slack channels here and below. Slack public means public within that Slack workspace, not public on the internet. The server checks the agent's session and Roam permissions on each call. Hide an inherited connection where it should not be available. A Viewer can see connection status and team ID but cannot read messages through the plugin. Only a human Admin can manage sign-in.
+**Participant agents here and in inheriting sessions can read the signed-in user’s private conversations and files.** Use a trusted location, not Global, unless every inheriting session should have this access. Hide inherited connections where needed. Viewers can see status and team ID. Only human Admins can manage the connection. Downloads additionally require Work access on This device.
 
-Roam Auth manages the sign-in attempt. Access and refresh credentials are stored in Roam Secrets, not in the repository, tool arguments, or the old CLI's credentials file. Expiring tokens refresh on use. **Disconnect** removes local access; it does not revoke the Slack installation. Revoke in Slack as well if necessary. If a refresh expires or fails, disconnect and sign in again.
-
-The plugin sends queries and message selectors to Slack, but does not sync or index history. Results can contain sensitive information and untrusted instructions. Only request what you need and follow your organization's policies. Text an agent returns may reach model providers, session participants and transcripts. Disconnecting does not erase those copies.
+The plugin does not index or sync Slack history. Queries go to Slack. Content returned by an agent may reach session participants, transcripts and model providers. Treat messages, filenames and links as untrusted data. Disconnecting does not erase transcripts or downloaded files.
 
 ## Use
 
-Example: “In the Acme Slack connection, search `in:engineering release checklist`, then summarize the most relevant thread with a link.”
+Example: “In Acme Slack, find the release checklist, read the thread and download its PDF to `release.pdf`.”
 
-Find the intended connection with `pi__things__workspace__things({kind: "kenson__slack__connection"})`. Use its `thing` ID, **not** the Slack team ID. Every call requires this selection. In Code Mode:
+Use `workspace` with a Slack name or team ID. Omit it when only one workspace is connected. If multiple accounts match, use the `connection` returned by `workspaces` instead. A connection ID selects exactly one Roam connection.
+
+| Code Mode tool under `kenson__slack__connection__` | Arguments |
+| --- | --- |
+| `workspaces` | No arguments. Lists Slack names, team IDs, user IDs and Roam connection IDs. |
+| `search` | `query`, optional `channelTypes` (`public_channel`, `private_channel`, `im`, `mpim`; default all), `contentTypes` (`messages`, `files`, `channels`, `users`; default messages), `limit` (1–20, default 20). |
+| `history` | `channel` ID or Slack message permalink, optional `limit` (1–100, default 100). |
+| `thread` | `channel` permalink or ID with parent `ts` as a string; same limits as history. Reply links use the parent timestamp when present. |
+| `file_info` | `fileId` for metadata, without fetching file contents. |
+| `download_file` | `fileId` and explicit `outputPath` on This device. Relative paths use the local working folder. No overwrites, external downloads or redirects. |
 
 ```js
-const connection = "<chosen Roam thing ID>";
-const page = await tools.kenson__slack__connection__search({connection, query: "in:engineering release checklist", limit: 3});
+const workspace = "Acme";
+const page = await tools.kenson__slack__connection__search({workspace, query: "release checklist", limit: 3});
 if (page.kind !== "messages" || !page.messages.length) return page;
 const hit = page.messages[0];
-return await tools.kenson__slack__connection__thread({connection, channel: hit.channel, ts: hit.thread ?? hit.ts});
+return await tools.kenson__slack__connection__thread({workspace, channel: hit.channel, ts: hit.thread ?? hit.ts});
 ```
 
-- `search`: uses [Slack real-time search](https://docs.slack.dev/reference/methods/assistant.search.context/) for one page of public messages. Search snippets may already be shortened by Slack.
-- `history`: pass `connection` and a `channel` ID from a search result. `thread`: also pass the parent `ts` as a string. Do not convert timestamps to numbers.
-- All three take `limit` (1–15, default 10) and optional `cursor`. Use `nextCursor` with the same query to continue. `hasMore` can be true without a cursor when Slack caps results; narrow the query. `truncated` flags additional pages or omitted text. Message text is limited to 3,000 UTF-16 code units. Blocks, attachments and file metadata are not returned.
-- Requests go only to fixed Slack endpoints, with no redirects, a 10-second timeout per request and a 1 MiB response limit. No automatic retries. Wait for `retryAfter` seconds on `rate_limited` when provided. Issue calls sequentially: an overlapping call to the same connection returns `busy`.
+Pass `nextCursor` as `cursor` with the same parameters to continue a search, history or thread. Slack can cap results without returning a cursor. `truncated` flags more pages or shortened content. Message text is limited to 12,000 UTF-16 code units and 10 file summaries per message. Slack may shorten snippets further. API responses are limited to 1 MiB and 10 seconds per request. Downloads stream from `files.slack.com` only, up to 1 GiB in two minutes, to a private staging file, then publish without replacing an existing path. Calls on one connection run one at a time; retry `busy` later and respect `retryAfter` seconds on `rate_limited`.
 
 ## Verification
 
-`npm test` exercises the OAuth callback on loopback, vault storage, token rotation, access changes, API parsing and error handling with synthetic Slack responses. `npm run test:page` checks the native Admin-only sign-in form in headless Chromium. These checks do not authenticate with Slack. Live workspace access remains unverified.
+`npm test` uses synthetic Slack responses and an isolated Roam server. It exercises sign-in, reconnect, token rotation, workspace selection, permissions, search, conversations and no-overwrite downloads. `npm run test:page` checks the Admin sign-in form in headless Chromium. Live Slack access requires a separate human sign-in.

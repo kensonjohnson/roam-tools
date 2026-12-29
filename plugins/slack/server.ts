@@ -1,12 +1,16 @@
 import { contribute, defineFacet, invalid, obj, str } from "@earendil-works/pi-roam/v1";
-import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { OneThing, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { CredentialFlows, CredentialSignIns, saveSignInCredential } from "@earendil-works/pi-roam/v1/server/auth";
+import { machineAnswer, machineAvailable } from "@earendil-works/pi-roam/v1/server/environments";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
-import { readMessages, SlackError } from "./api.ts";
+import { readMessages } from "./api.ts";
 import { Connection, flow, type Result } from "./contract.ts";
+import { readFile } from "./files.ts";
 import { messages } from "./messages.ts";
 import { refresh, signIn, validGrant } from "./oauth.ts";
 import { slackPlugin } from "./plugin.ts";
+import { record, SlackError } from "./transport.ts";
 
 // A connection stays pinned to its first Slack team, even when disconnected.
 const Saved = slackPlugin.thingValue(Connection, "saved", {
@@ -19,6 +23,17 @@ export default defineFacet((host) => {
 	// One call per connection so two readers cannot spend the same rotating refresh token.
 	const busy = new Set<string>();
 	thingServer(host, Connection, {
+		// A v1 caller expects only public messages. Never send it the expanded results.
+		accepts: {
+			1: {
+				methods: {
+					readMessages: {
+						args: () => ({ kind: "legacy" }),
+						result: () => ({ kind: "error", code: "access_denied" }),
+					},
+				},
+			},
+		},
 		values: [Saved],
 		implement: ({ self, thing, workspace, caller }) => {
 			const stored = Saved.at(self, thing);
@@ -29,13 +44,29 @@ export default defineFacet((host) => {
 			return {
 				team: () => self.derive([stored.value], ([value]) => (value.token ? value.team : "")),
 				startSignIn: async (_input, ctx) => {
-					if (stored.value.value.token) throw invalid("args", "Disconnect before signing in again.");
+					const previous = stored.value.value.token;
+					const target = previous
+						? await withSecret(
+								await ctx.get(Secrets, {}),
+								{ thing, token: previous },
+								(bytes) => {
+									const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+									if (!validGrant(value)) throw invalid("args", "Disconnect before signing in again.");
+									return {
+										key: "reconnect",
+										value: { client: value.client, team: value.team, user: value.user, previous },
+									};
+								},
+								ctx,
+							)
+						: undefined;
 					const signs = await ctx.get(CredentialSignIns, { person: person() });
 					return signs.start(
 						{
 							flow,
 							thing,
 							method: "oauth",
+							...(target ? { target } : {}),
 							...(ctx.admittedOrigin ? { browserOrigin: ctx.admittedOrigin } : {}),
 						},
 						ctx,
@@ -43,23 +74,30 @@ export default defineFacet((host) => {
 				},
 				signIn: async ({ attempt }, ctx) => {
 					const vault = await ctx.get(Secrets, {});
-					const { token, metadata: team } = await saveSignInCredential(
+					const {
+						token,
+						metadata: { team, previous },
+					} = await saveSignInCredential(
 						{ attempt, flow, thing, person: person(), binding: "thing" },
 						(value) => {
-							if (!validGrant(value)) throw invalid("args", "Invalid Slack sign-in.");
-							return { value, metadata: value.team };
+							if (!record(value) || typeof value.previous !== "string")
+								throw invalid("args", "Invalid Slack sign-in.");
+							const { previous, ...credential } = value;
+							if (!validGrant(credential)) throw invalid("args", "Invalid Slack sign-in.");
+							return { value: credential, metadata: { team: credential.team, previous } };
 						},
 						ctx,
 					);
 					let accepted = false;
 					await stored.update((current) => {
-						accepted = !current.token && (!current.team || current.team === team);
+						accepted = current.token === previous && (!current.team || current.team === team);
 						return accepted ? { team, token } : current;
 					}, ctx);
 					if (!accepted) {
 						await vault.remove({ thing, token }, ctx);
 						throw invalid("args", "Slack connection conflict.", { message: messages.message("conflict") });
 					}
+					if (previous) await vault.remove({ thing, token: previous }, ctx);
 					return null;
 				},
 				disconnect: async (_input, ctx) => {
@@ -74,13 +112,25 @@ export default defineFacet((host) => {
 				},
 				readMessages: async (input, ctx): Promise<Result> => {
 					// A known ID must not bypass a hidden connection via its original project.
-					if (caller.kind !== "agent" || caller.session !== workspace)
+					if (caller.kind !== "agent" || caller.session !== workspace || input.kind === "legacy")
 						return { kind: "error", code: "access_denied" };
 					const { team, token } = stored.value.value;
 					if (!token) return { kind: "error", code: "not_connected" };
 					if (busy.has(thing)) return { kind: "error", code: "busy" };
 					busy.add(thing);
 					try {
+						const canSave = async () => {
+							const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
+							return (
+								device !== "" &&
+								machineAvailable(
+									caller,
+									await machineAnswer(await ctx.get(Things, {}), workspace, device, caller, ctx),
+								) &&
+								stored.value.value.token === token
+							);
+						};
+						if (input.kind === "download" && !(await canSave())) throw new SlackError("access_denied");
 						const secrets = await ctx.get(Secrets, {});
 						const binding = { thing, token };
 						return await withSecret(
@@ -89,6 +139,8 @@ export default defineFacet((host) => {
 							async (bytes) => {
 								const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
 								if (!validGrant(value) || value.team !== team) throw new SlackError("reconnect");
+								if (input.kind === "workspace")
+									return { kind: "workspace", teamId: team, name: value.name ?? team, userId: value.user };
 								let access = value.access;
 								if (value.expires && value.expires <= Date.now() + 60000) {
 									const next = await refresh(value, ctx.abortSignal);
@@ -101,7 +153,10 @@ export default defineFacet((host) => {
 									access = next.access;
 								}
 								if (stored.value.value.token !== token) throw new SlackError("not_connected");
-								const answer = await readMessages(input, team, access, ctx.abortSignal);
+								const answer =
+									input.kind === "file" || input.kind === "download"
+										? await readFile(input, team, access, ctx.abortSignal, canSave)
+										: await readMessages(input, team, access, ctx.abortSignal);
 								if (stored.value.value.token !== token) throw new SlackError("not_connected");
 								return answer;
 							},

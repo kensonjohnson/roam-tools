@@ -10,8 +10,9 @@ import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { CredentialSignIns } from "@earendil-works/pi-roam/v1/server/auth";
 import { thingsStore, within } from "@earendil-works/pi-roam/v1/testing";
 import { testAgent } from "../../../test/agent.ts";
-import { Connection } from "../contract.ts";
+import { Connection, ConnectionV2 } from "../contract.ts";
 import { redirectUrl, scopes } from "../manifest.ts";
+import { ConnectionV1 } from "../v1.ts";
 
 it("binds a native PKCE sign-in to one connection, rotates in the vault and checks access on every read", async (t) => {
 	const { server, harness, workspace, principal, run: script } = await testAgent(t, import.meta.url);
@@ -47,6 +48,9 @@ it("binds a native PKCE sign-in to one connection, rotates in the vault and chec
 	let slackTeam = "T01";
 	let user = "U01";
 	const calls: string[] = [];
+	const started = Promise.withResolvers<void>();
+	const finish = Promise.withResolvers<void>();
+	let holdDownload = false;
 	t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
 		if (url === "https://slack.com/api/oauth.v2.access" && options.body instanceof URLSearchParams) {
 			const body = options.body;
@@ -95,7 +99,13 @@ it("binds a native PKCE sign-in to one connection, rotates in the vault and chec
 					url_private_download: "https://files.slack.com/private/demo",
 				},
 			});
-		if (String(url) === "https://files.slack.com/private/demo") return new Response("hello");
+		if (String(url) === "https://files.slack.com/private/demo") {
+			if (holdDownload) {
+				started.resolve();
+				await finish.promise;
+			}
+			return new Response("hello");
+		}
 		if (
 			url !== "https://slack.com/api/assistant.search.context" ||
 			new Headers(options.headers).get("Authorization") !== "Bearer fixture-replacement"
@@ -163,6 +173,16 @@ it("binds a native PKCE sign-in to one connection, rotates in the vault and chec
 			{ principal },
 		);
 	await connect(thing);
+	await harness.host.root(async (ctx) => {
+		const previous = await ctx.get(ConnectionV2.contract, { workspace, thing });
+		assert.equal((await previous.readMessages!({ kind: "workspace" }, ctx)).kind, "workspace");
+
+		const legacy = await ctx.get(ConnectionV1.contract, { workspace, thing });
+		assert.deepEqual(await legacy.readMessages!({ kind: "search", query: "test" }, ctx), {
+			kind: "error",
+			code: "access_denied",
+		});
+	}, context);
 	assert.match(await run(other), /not_connected/);
 	const listed = await run(undefined, "workspaces({})");
 	assert.match(listed, /Demo/);
@@ -207,10 +227,33 @@ it("binds a native PKCE sign-in to one connection, rotates in the vault and chec
 	user = "U01";
 	assert.match(await run(thing), /Example result/);
 	await connect(thing, true);
+	assert.match(await run(thing), /Example result/);
 	slackTeam = "T02";
 	await connect(other);
 	assert.match(await run(), /ambiguous_workspace/);
 	assert.match(await run(undefined, "search({workspace:'demo',query:'test'})"), /ambiguous_workspace/);
+	// A long download must not hide its workspace or block selection of a different team.
+	holdDownload = true;
+	await harness.host.root(async (ctx) => {
+		const ref = await ctx.get(Connection.contract, { workspace, thing });
+		const pending = ref.readMessages!({ kind: "download", fileId: "F01", outputPath: join(folder, "second") }, ctx);
+		try {
+			await Promise.race([started.promise, pending.then(() => assert.fail("Download ended early"))]);
+			assert.match(await run(undefined, "workspaces({})"), /T01/);
+			assert.match(await run(undefined, "search({workspace:'demo',query:'test'})"), /ambiguous_workspace/);
+			assert.match(await run(undefined, "search({workspace:'T02',query:'test'})"), /Example result/);
+			assert.match(await run(thing), /busy/);
+			const previous = await ctx.get(ConnectionV2.contract, { workspace, thing });
+			assert.deepEqual(await previous.readMessages!({ kind: "search", query: "test" }, ctx), {
+				kind: "error",
+				code: "busy",
+			});
+		} finally {
+			finish.resolve();
+			await pending;
+		}
+		assert.equal((await pending).kind, "download");
+	}, context);
 	assert.match(await run(undefined, "search({workspace:'T02',query:'test'})"), /Example result/);
 	await server.host.root(
 		async (ctx) => {

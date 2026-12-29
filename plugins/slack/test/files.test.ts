@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import fs, { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
@@ -66,4 +66,24 @@ it("returns metadata only, streams a private no-overwrite copy and cleans up on 
 	await assert.rejects(download(undefined, target), /bad_response/);
 	assert.deepEqual(await readdir(root), ["saved.txt"]);
 	assert.ok(requests.every((url) => url === source));
+});
+
+it("reports staging cleanup failures without hiding a successful save or the original error", async (t) => {
+	const root = await mkdtemp(join(tmpdir(), "roam-slack-"));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const outputPath = join(root, "saved.txt");
+	const file = { id: "F01", url_private_download: "https://files.slack.com/private" };
+	t.mock.method(globalThis, "fetch", async (url: URL | string) =>
+		String(url) === file.url_private_download ? new Response("hello") : Response.json({ ok: true, file }),
+	);
+	t.mock.method(fs, "unlink", async () => {
+		throw Error("private filesystem details");
+	});
+	const save = () =>
+		slackFile({ kind: "download", fileId: file.id, outputPath }, "T01", "fixture-key", undefined, async () => true);
+	const result = await save();
+	assert.ok(result.kind === "download" && result.cleanupWarning);
+	assert.equal(await readFile(outputPath, "utf8"), "hello");
+	assert.doesNotMatch(JSON.stringify(result), /private filesystem details|fixture-key|\.part/);
+	await assert.rejects(save(), { failure: { kind: "error", code: "file_exists", cleanupWarning: true } });
 });

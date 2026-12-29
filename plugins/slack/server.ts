@@ -20,7 +20,7 @@ const Saved = slackPlugin.thingValue(Connection, "saved", {
 });
 export default defineFacet((host) => {
 	contribute(host, slackPlugin.id("sign-in"), (self) => self.contribute(CredentialFlows, [signIn]));
-	// One call per connection so two readers cannot spend the same rotating refresh token.
+	// Only Slack API calls can spend a rotating refresh token. Local workspace lookups need no lock.
 	const busy = new Set<string>();
 	thingServer(host, Connection, {
 		// A v1 caller expects only public messages. Never send it the expanded results.
@@ -30,6 +30,17 @@ export default defineFacet((host) => {
 					readMessages: {
 						args: () => ({ kind: "legacy" }),
 						result: () => ({ kind: "error", code: "access_denied" }),
+					},
+				},
+			},
+			2: {
+				methods: {
+					readMessages: {
+						result: (result) => {
+							if (result.kind !== "download" && result.kind !== "error") return result;
+							const { cleanupWarning: _warning, ...previous } = result;
+							return previous;
+						},
 					},
 				},
 			},
@@ -116,8 +127,10 @@ export default defineFacet((host) => {
 						return { kind: "error", code: "access_denied" };
 					const { team, token } = stored.value.value;
 					if (!token) return { kind: "error", code: "not_connected" };
-					if (busy.has(thing)) return { kind: "error", code: "busy" };
-					busy.add(thing);
+					if (input.kind !== "workspace") {
+						if (busy.has(thing)) return { kind: "error", code: "busy" };
+						busy.add(thing);
+					}
 					try {
 						const canSave = async () => {
 							const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
@@ -167,7 +180,7 @@ export default defineFacet((host) => {
 							? error.failure
 							: { kind: "error", code: "credentials_unavailable" };
 					} finally {
-						busy.delete(thing);
+						if (input.kind !== "workspace") busy.delete(thing);
 					}
 				},
 			};

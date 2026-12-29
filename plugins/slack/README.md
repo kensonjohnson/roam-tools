@@ -43,7 +43,9 @@ const hit = page.messages[0];
 return await tools.kenson__slack__connection__thread({workspace, channel: hit.channel, ts: hit.thread ?? hit.ts});
 ```
 
-Pass `nextCursor` as `cursor` with the same parameters to continue a search, history or thread. Slack can cap results without returning a cursor. `truncated` flags more pages or shortened content. Message text is limited to 12,000 UTF-16 code units and 10 file summaries per message. Slack may shorten snippets further. API responses are limited to 1 MiB and 10 seconds per request. Downloads stream from `files.slack.com` only, up to 1 GiB in two minutes, to a private staging file, then publish without replacing an existing path. Calls on one connection run one at a time; retry `busy` later and respect `retryAfter` seconds on `rate_limited`.
+Pass `nextCursor` as `cursor` with the same parameters to continue a search, history or thread. Slack can cap results without returning a cursor. `truncated` flags more pages or shortened content. Message text is limited to 12,000 UTF-16 code units and 10 file summaries per message. Slack may shorten snippets further. API responses are limited to 1 MiB and 10 seconds per request. Downloads stream from `files.slack.com` only, up to 1 GiB in two minutes, to a private staging file, then publish without replacing an existing path. If `cleanupWarning` is true, a private `.slack-*.part` file may remain in the destination folder. Check for it after the transfer. A `download` result still means the destination was saved.
+
+Each connection handles one Slack API request at a time. You can still list workspaces or select another connection by name or team ID while a request is running. Retry `busy` later and respect `retryAfter` seconds on `rate_limited`.
 
 ## Verification
 

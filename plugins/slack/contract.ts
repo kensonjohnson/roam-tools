@@ -77,35 +77,35 @@ const Match = obj({
 });
 export type Match = Static<typeof Match>;
 export const identity = { teamId: Id, name: Label, userId: Id };
-export const Result = union([
-	obj({
-		kind: lit("error"),
-		code: oneOf(
-			"access_denied",
-			"not_connected",
-			"credentials_unavailable",
-			"reconnect",
-			"busy",
-			"invalid_query",
-			"missing_scope",
-			"not_found",
-			"rate_limited",
-			"network",
-			"timeout",
-			"cancelled",
-			"too_large",
-			"bad_response",
-			"slack_error",
-			"ambiguous_workspace",
-			"invalid_conversation",
-			"invalid_cursor",
-			"external_file",
-			"untrusted_url",
-			"file_exists",
-			"write_failed",
-		),
-		retryAfter: opt(int()),
-	}),
+const error = {
+	kind: lit("error"),
+	code: oneOf(
+		"access_denied",
+		"not_connected",
+		"credentials_unavailable",
+		"reconnect",
+		"busy",
+		"invalid_query",
+		"missing_scope",
+		"not_found",
+		"rate_limited",
+		"network",
+		"timeout",
+		"cancelled",
+		"too_large",
+		"bad_response",
+		"slack_error",
+		"ambiguous_workspace",
+		"invalid_conversation",
+		"invalid_cursor",
+		"external_file",
+		"untrusted_url",
+		"file_exists",
+		"write_failed",
+	),
+	retryAfter: opt(int()),
+};
+const reads = [
 	obj({
 		kind: lit("messages"),
 		team: str({ max: 32 }),
@@ -119,9 +119,16 @@ export const Result = union([
 	}),
 	obj({ kind: lit("workspace"), ...identity }),
 	obj({ kind: lit("file"), team: Id, file: File }),
-	obj({ kind: lit("download"), team: Id, file: File, path: Path, bytes: int({ min: 0 }) }),
-]);
+] as const;
+const download = { kind: lit("download"), team: Id, file: File, path: Path, bytes: int({ min: 0 }) };
+const ResultV2 = union([obj(error), ...reads, obj(download)]);
+export const ConnectionV2 = ConnectionV1.evolve((e) =>
+	e.args("readMessages", Request).result("readMessages", ResultV2),
+);
+
+const cleanupWarning = opt(bool());
+export const Result = union([obj({ ...error, cleanupWarning }), ...reads, obj({ ...download, cleanupWarning })]);
 export type Result = Static<typeof Result>;
-export const Connection = ConnectionV1.evolve((e) => e.args("readMessages", Request).result("readMessages", Result));
+export const Connection = ConnectionV2.evolve((e) => e.result("readMessages", Result));
 export const ConnectionId = str<IdOf<typeof Connection>>({ min: 1, max: 128 });
 export const flow = flowOf(Connection);

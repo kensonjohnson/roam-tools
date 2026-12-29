@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { link, open, unlink } from "node:fs/promises";
+import fs from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import type { FileInfo, Request, Result } from "./contract.ts";
 import { record, SlackError, slack } from "./transport.ts";
@@ -57,8 +57,9 @@ export async function readFile(
 	const stage = join(dirname(path), `.slack-${randomUUID()}.part`);
 	let bytes = 0;
 	let written = false;
+	let problem: SlackError | undefined;
 	try {
-		const handle = await open(stage, "wx", 0o600);
+		const handle = await fs.open(stage, "wx", 0o600);
 		written = true;
 		try {
 			const response = await fetch(url, {
@@ -90,14 +91,25 @@ export async function readFile(
 		if (!(await canSave())) throw new SlackError("access_denied");
 		stop.throwIfAborted();
 		// Publish only a complete file; link refuses any existing destination, including symlinks.
-		await link(stage, path);
-		return { kind: "download", file, team, path, bytes };
+		await fs.link(stage, path);
 	} catch (error) {
-		if (signal?.aborted) throw new SlackError("cancelled");
-		if (timeout.aborted) throw new SlackError("timeout");
-		if (error instanceof SlackError) throw error;
-		throw new SlackError(record(error) && error.code === "EEXIST" ? "file_exists" : "write_failed");
-	} finally {
-		if (written) await unlink(stage).catch(() => {});
+		if (signal?.aborted) problem = new SlackError("cancelled");
+		else if (timeout.aborted) problem = new SlackError("timeout");
+		else if (error instanceof SlackError) problem = error;
+		else problem = new SlackError(record(error) && error.code === "EEXIST" ? "file_exists" : "write_failed");
 	}
+	// A leftover staging file does not undo publication or replace the original error.
+	let cleanupWarning = false;
+	if (written) {
+		try {
+			await fs.unlink(stage);
+		} catch (error) {
+			cleanupWarning = !record(error) || error.code !== "ENOENT";
+		}
+	}
+	if (problem) {
+		if (cleanupWarning) problem.failure.cleanupWarning = true;
+		throw problem;
+	}
+	return { kind: "download", file, team, path, bytes, ...(cleanupWarning && { cleanupWarning }) };
 }

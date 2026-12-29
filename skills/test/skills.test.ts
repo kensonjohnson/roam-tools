@@ -45,10 +45,10 @@ it("keeps state outside the checkout and separates projects and linked worktrees
 	assert.ok(state(root, "relative").startsWith(join(root, ".local", "state", "roam-tools", "projects")));
 });
 
-it("offers all four copied skills in a Roam project's prompt", async (t) => {
+it("offers the copied skills in a Roam project's prompt", async (t) => {
 	const folder = await scratch(t);
 	const skills = join(folder, ".pi", "skills");
-	const names = ["research", "planning", "bruno", "caveman"];
+	const names = ["research", "planning", "bruno"];
 	await mkdir(join(folder, ".git"));
 	for (const name of [...names, "roam-tools-state.mjs"])
 		await cp(join(source, name), join(skills, name), { recursive: true });

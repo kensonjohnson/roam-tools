@@ -14,14 +14,13 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Research](skills/research/SKILL.md) — Check sources with Brave Search and, when needed, headless Browser Tools. Maintain indexed Markdown notes.
 - [Planning](skills/planning/SKILL.md) — Plan and carry multi-session initiatives using dependency-linked tickets in a local or configured external store.
 - [Bruno](skills/bruno/SKILL.md) — Build and test OpenCollection YAML API collections. Running requests requires the `bru` CLI.
-- [Caveman](skills/caveman/SKILL.md) — Request terse replies with `@caveman lite`, `full` or `ultra`. Say “normal mode” to stop.
 
 Skills are independent of plugin installation. Copy the skills you want to `~/.config/pi/skills/` on the machine where the session works, or `.pi/skills/` in a project's working folder. Roam does not automatically load this repository's `skills/` directory. For a first user-level installation, from the repository root:
 
 ```sh
 dest="$HOME/.config/pi/skills"
 mkdir -p "$dest"
-cp -Rn skills/research skills/planning skills/bruno skills/caveman skills/roam-tools-state.mjs "$dest/"
+cp -Rn skills/research skills/planning skills/bruno skills/roam-tools-state.mjs "$dest/"
 ```
 
 This skips existing files. To update, review differences before replacing copies. Check **Settings → Skills** and type `@` to find a skill. Project skills take precedence over user skills with the same name.
@@ -39,10 +38,12 @@ npm test          # offline tests, including an isolated Pi and a scripted agent
 npm run test:page # UI tests in Chromium; set CHROMIUM_BIN if not detected
 ```
 
+With Chromium installed as described in [Browser Tools](plugins/browser-tools/README.md#setup), run `BROWSER_TEST=1 npm test` to include headless browser integration tests against local pages.
+
 `npm run format` applies Biome fixes. These commands do not register the collection with your running Pi.
 
 ## Install locally
 
 After installing dependencies, add **the repository root** as a folder source on Pi's Plugins page, or run `pi-roam plugin install "$PWD"` from this directory. Only install trusted code: server facets run on your Pi. Review pending changes before **Apply**. Configure each plugin in the workspace where you want it available.
 
-Each directory under `plugins/` owns a manifest, facets, documentation and tests. See [MIGRATION.md](https://github.com/kensonjohnson/roam-tools/blob/main/MIGRATION.md) for the roadmap, not a list of installed features.
+Enable only the plugins you need. Each plugin has its own version, changelog and setup instructions. Roam Tools runs independently of Pi CLI and does not import its credentials or settings.

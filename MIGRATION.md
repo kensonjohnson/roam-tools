@@ -36,12 +36,15 @@ Verified opt-in console and network diagnostics live, including incremental read
 
 Reference: `../pi-tools/extensions/slack/`, especially `oauth.ts`, `workspaces.ts`, `search.ts`, `conversations.ts`, and `files.ts`.
 
-[Slack Reader](plugins/slack/README.md) supports the six read-only CLI workflows: workspace selection, search, history, threads, file details and explicit no-overwrite downloads. Reuse the CLI app’s Client ID and PKCE callback with a separate Roam sign-in. Roam never imports CLI credentials. Public and private conversations, DMs and files follow the authorized user's access. Isolated tests cover reconnect, token rotation, permissions and workspace selection. Live Slack verification is pending.
+[Slack Reader](plugins/slack/README.md) supports the six read-only CLI workflows: workspace selection, search, history, threads, file details and explicit no-overwrite downloads. Reuse the CLI app’s Client ID and PKCE callback with a separate Roam sign-in. Roam never imports CLI credentials. Public and private conversations, DMs and files follow the authorized user's access. Isolated tests cover reconnect, token rotation, permissions and workspace selection. Live sign-in, workspace listing, search and channel message retrieval were verified. Threads, private conversations, files and token rotation have not been verified live.
+
+## 7. Skills — migrated
+
+[Research, Planning, Bruno and Caveman](README.md#skills) are separate Roam copies. Research uses native Brave Search and Browser Tools; Planning retains its ticket-store contract. The two use a shared local path helper without reading CLI state. An isolated Roam session verified discovery. Install copies on the session machine; do not symlink to the CLI checkout.
 
 ## What not to port yet
 
 - **Subagents and settings:** use Roam's built-ins. Retain useful task and research instructions, report formats, and delegation practices in skills rather than a second worker runtime.
-- **Skills:** review `../pi-tools/skills/` as each workflow returns. Update tool names and replace dependencies on `../../lib/paths.ts` before relocating planning or research skills. Check `pi.prompt` for discovery paths; a repository-level `skills/` directory alone does not enable them.
 - **Project memory:** reconsider if transcript search and project instructions leave gaps in curated decisions and practices.
 - **Tool output compression:** measure actual context costs after using Code Mode filtering before adding persistence and retrieval machinery.
 - **Prompt ratings:** a future idea, not an existing feature to migrate. See `../pi-tools/extensions/prompt-ratings/README.md`.

@@ -9,6 +9,25 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Slack Reader](plugins/slack/README.md) — Search Slack workspaces, read channels, DMs and threads, and download files.
 - [Terminal Typography](plugins/terminal-typography/README.md) — Choose a local font, size and programming ligatures for the Terminals pane.
 
+## Skills
+
+- [Research](skills/research/SKILL.md) — Check sources with Brave Search and, when needed, headless Browser Tools. Maintain indexed Markdown notes.
+- [Planning](skills/planning/SKILL.md) — Plan and carry multi-session initiatives using dependency-linked tickets in a local or configured external store.
+- [Bruno](skills/bruno/SKILL.md) — Build and test OpenCollection YAML API collections. Running requests requires the `bru` CLI.
+- [Caveman](skills/caveman/SKILL.md) — Request terse replies with `@caveman lite`, `full` or `ultra`. Say “normal mode” to stop.
+
+Skills are independent of plugin installation. Copy the skills you want to `~/.config/pi/skills/` on the machine where the session works, or `.pi/skills/` in a project's working folder. Roam does not automatically load this repository's `skills/` directory. For a first user-level installation, from the repository root:
+
+```sh
+dest="$HOME/.config/pi/skills"
+mkdir -p "$dest"
+cp -Rn skills/research skills/planning skills/bruno skills/caveman skills/roam-tools-state.mjs "$dest/"
+```
+
+This skips existing files. To update, review differences before replacing copies. Check **Settings → Skills** and type `@` to find a skill. Project skills take precedence over user skills with the same name.
+
+Keep `roam-tools-state.mjs` beside the Research and Planning folders. It uses Node.js to print the project state path, not to create or migrate records. By default the skills use `research/` and `planning/` under `$XDG_STATE_HOME/roam-tools/projects/<folder>-<hash>/` (`~/.local/state` if unset or relative). The hash uses the Git root or, outside Git, the working folder. Different worktrees have separate state. Roam sessions working in the same checkout under the same OS account share those files. Explicit research destinations and [planning store settings](skills/planning/references/ticket-store.md) take precedence. No Pi CLI installation or shared configuration is required.
+
 ## Develop
 
 Use Node.js 26.15.1 or newer and npm. The collection targets Pi Roam 1.12.0. Run from the repository root:

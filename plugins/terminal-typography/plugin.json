@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.typography",
+	"version": "0.1.2",
+	"title": "Terminal Typography",
+	"description": "Choose a font, size and programming ligatures for the Terminals pane.",
+	"icon": "terminal",
+	"requires": ["pi.preferences", "pi.terminals"]
+}

@@ -1,7 +1,7 @@
 {
 	"name": "@kensonjohnson/roam-tools",
 	"version": "0.1.0",
-	"description": "Native Pi Roam plugins for Brave Search, browser automation, Codex quota and session stats.",
+	"description": "Native Pi Roam plugins for Brave Search, browser automation, Codex quota, session stats and terminal typography.",
 	"repository": "github:kensonjohnson/roam-tools",
 	"keywords": [
 		"pi-roam-plugin"
@@ -9,7 +9,8 @@
 	"license": "MIT",
 	"type": "module",
 	"files": [
-		"plugins/*/*.{ts,tsx,mjs,json,md,css}"
+		"plugins/*/*.{ts,tsx,mjs,json,md,css}",
+		"plugins/terminal-typography/fonts/"
 	],
 	"chord": {
 		"plugins": [

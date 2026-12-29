@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.ponytail",
+	"version": "0.1.0",
+	"title": "Ponytail",
+	"description": "Add scoped coding guidance to agent prompts. Choose Lite, Full, Ultra or Off.",
+	"icon": "code",
+	"requires": ["pi.harness"]
+}

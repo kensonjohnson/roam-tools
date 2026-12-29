@@ -1,7 +1,7 @@
 {
 	"name": "@kensonjohnson/roam-tools",
 	"version": "0.1.0",
-	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, Gortex, session stats, Slack and terminal typography.",
+	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, Gortex, Ponytail, session stats, Slack, subagent policy and terminal typography.",
 	"repository": "github:kensonjohnson/roam-tools",
 	"keywords": [
 		"pi-roam-plugin"
@@ -24,6 +24,7 @@
 		"./brave-search/contract": "./plugins/brave-search/contract.ts",
 		"./codex-quota/contract": "./plugins/codex-quota/contract.ts",
 		"./gortex/contract": "./plugins/gortex/contract.ts",
+		"./ponytail/contract": "./plugins/ponytail/contract.ts",
 		"./slack/contract": "./plugins/slack/contract.ts",
 		"./browser-tools/contract": "./plugins/browser-tools/contract.ts"
 	},

@@ -6,6 +6,7 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Browser Tools](plugins/browser-tools/README.md) — Drive headless Chromium with human approval for visible login windows.
 - [Codex Quota](plugins/codex-quota/README.md) — See weekly subscription quota remaining and time to reset in the composer footer.
 - [Gortex](plugins/gortex/README.md) adds an owner dashboard for indexes and token savings, plus repository briefings and read guidance alongside Roam MCP.
+- [Ponytail](plugins/ponytail/README.md) adds coding guidance to agent prompts with a choice of intensity per project or session.
 - [Session Stats](plugins/session-stats/README.md) — See the latest and recent average output tokens per second in the composer footer.
 - [Slack Reader](plugins/slack/README.md) — Search Slack workspaces, read channels, DMs and threads, and download files.
 - [Subagent Policy](plugins/subagent-policy/README.md) suggests available OpenAI Codex models by task without intercepting subagent creation.

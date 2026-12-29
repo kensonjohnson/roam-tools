@@ -32,11 +32,11 @@ Run Chromium headless by default, including tests and sessions using saved profi
 
 Verified opt-in console and network diagnostics live, including incremental reads and redaction. [Downloads and temporary artifacts](plugins/browser-tools/README.md#downloads-and-temporary-artifacts) are implemented and tested in isolated Roam: bounded reads, cancellation and explicit no-overwrite saves to session uploads. Consider live browser preview only if needed.
 
-## 6. Slack
+## 6. Slack — public channels
 
 Reference: `../pi-tools/extensions/slack/`, especially `oauth.ts`, `workspaces.ts`, `search.ts`, `conversations.ts`, and `files.ts`.
 
-Keep Slack read-only. Model each connection separately, with encrypted credentials and explicit project access. Reuse search, history, thread, and file logic where appropriate. Preserve explicit workspace selection and no-overwrite downloads. Validate OAuth callbacks, token refresh, and workspace isolation before claiming live support. Do not import the CLI's plaintext credential file.
+[Slack Reader](plugins/slack/README.md) supports read-only public-channel search, history and threads. Each workspace uses a separately selected Roam connection with native OAuth and vault storage. Isolated tests cover callback state, token refresh, inherited access and workspace isolation; live Slack verification is pending. Do not import the CLI's plaintext credential file. Private-channel and DM access require separate consideration. Keep future file downloads explicit and never overwrite existing files.
 
 ## What not to port yet
 

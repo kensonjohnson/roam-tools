@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.slack",
+	"version": "0.1.0",
+	"title": "Slack Reader",
+	"description": "Search and read public Slack channel messages and threads using a workspace connection.",
+	"icon": "forum",
+	"requires": ["pi.harness", "pi.auth", "pi.secrets"]
+}

@@ -2,9 +2,21 @@
 
 Use [Gortex](https://github.com/zzet/gortex) to find symbols, callers and code before reading whole files. Roam runs the graph tools through its built-in MCP support. This plugin adds the repository briefing and read guidance from Gortex's [Pi hook protocol](https://github.com/gortexhq/pi). It doesn't load the CLI extension or read its settings.
 
+## Open the dashboard
+
+[Enable the collection](../../README.md#install-locally) and **Gortex** (`kenson.gortex`). As a Pi owner, choose **+ beside Chat → Gortex**. The pane works without MCP or a guidance setting. It needs `gortex` on the Pi server’s PATH. The dashboard was tested with CLI 0.64.15. Older versions may not provide every report.
+
+- **Overview** shows the current local folder, installed and running versions, readiness, uptime, resident memory and MCP connection count. For a remote conversation the pane still reports **This device**, without matching the remote folder to a local path.
+- **Repositories** lists registered roots, file and graph counts, last index times and lifetime token savings where available. Freshness compares the base index with Git HEAD, not uncommitted changes or each linked worktree. The current folder matches the most specific registered parent path.
+- **Usage** shows calls counted, tokens returned and estimated tokens saved for today, the last seven days or all time. The numbers come from `gortex savings --json --verbose` across clients on this machine. They are not Roam-only usage or billing credits.
+
+**Refresh** reads the [public CLI reports](https://github.com/zzet/gortex/blob/main/docs/cli.md). The pane also refreshes on opening and once a minute while visible. Each report has an eight-second timeout and a 2 MiB output limit. A missing or invalid report doesn't hide the others. The plugin doesn't read SQLite or transcripts, save usage history or send dashboard data to agents. Repository paths are visible to Pi owners. The server denies dashboard access to other people and agents.
+
+To **Track** an unregistered repository, open a session at its local Git root. Expand a tracked row to **Reindex** the full repository or **Untrack** it. Each action asks for confirmation with the absolute path before running. Changes affect other Gortex clients, not just this session. Untracking can remove indexes and dependent views, not source files. If a command times out after 60 seconds, check the daemon before retrying. These controls are separate from permissions for the MCP tools and shell.
+
 ## Connect the tools
 
-1. On the machine where the agent works, check `gortex version` and `gortex repos`. Use Gortex 0.61.2 or newer with the Pi hook bridge. Choose a repository you already index. This plugin never calls `track` or `untrack`.
+1. On the machine where the agent works, check `gortex version` and `gortex repos`. Use Gortex 0.61.2 or newer with the Pi hook bridge. Choose a repository you already index.
 2. Merge the following entry into `~/.config/pi/mcp.json` on that machine. This enables the server wherever Roam permits that machine file. For one trusted project instead, put it in `.pi/mcp.json` in the working folder and enable the project file in that project's **Settings → mcp.json**. Review the entire file first: it can start programs.
 
 ```json
@@ -47,4 +59,4 @@ Use only a trusted executable, machine and repository. Gortex may have access to
 
 This is guidance, not an access control boundary. Without graph tools, ordinary coding tools work as usual. A failed MCP call with a tool execution error suspends read guidance in that conversation until a successful graph call. Missing programs, cancellation, invalid replies and hook failures don't deny a call. Hooks have a five-second timeout and 64 KiB input and output limits. The plugin caps orientation at 16,000 characters and attached notes at 4,096 per result.
 
-`npm test` uses a synthetic executable in an isolated home with Roam's real MCP transport and scripted agent. `npm run test:page` checks Admin and Participant controls in headless Chromium. Neither needs a running Gortex daemon.
+`npm test` uses a synthetic executable in an isolated home with Roam's real MCP transport and scripted agent. `npm run test:page` checks role-dependent settings, period selection and confirmation controls in headless Chromium. `BROWSER_TEST=1 npm test` also opens the dashboard in an isolated Pi. Tests use a fake CLI for all repository changes and need no running Gortex daemon.

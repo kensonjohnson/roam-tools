@@ -1,9 +1,9 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "kenson.gortex",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Gortex",
-	"description": "Give agents Gortex's repository briefing and read guidance alongside its native MCP tools.",
+	"description": "Check indexes and usage on This device. Give agents Gortex briefings and read guidance alongside native MCP tools.",
 	"icon": "search",
-	"requires": ["pi.harness", "pi.environments", "pi.mcp"]
+	"requires": ["pi.harness", "pi.environments", "pi.mcp", "pi.sessions", "pi.transcript"]
 }

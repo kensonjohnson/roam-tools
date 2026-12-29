@@ -5,7 +5,7 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Brave Search](plugins/brave-search/README.md) — Search the web and read public articles as Markdown. Reading works without a Brave account.
 - [Browser Tools](plugins/browser-tools/README.md) — Drive headless Chromium with human approval for visible login windows.
 - [Codex Quota](plugins/codex-quota/README.md) — See weekly subscription quota remaining and time to reset in the composer footer.
-- [Gortex](plugins/gortex/README.md) brings repository briefings and read guidance to agents using Gortex through Roam MCP.
+- [Gortex](plugins/gortex/README.md) adds an owner dashboard for indexes and token savings, plus repository briefings and read guidance alongside Roam MCP.
 - [Session Stats](plugins/session-stats/README.md) — See the latest and recent average output tokens per second in the composer footer.
 - [Slack Reader](plugins/slack/README.md) — Search Slack workspaces, read channels, DMs and threads, and download files.
 - [Terminal Typography](plugins/terminal-typography/README.md) — Choose a local font, size and programming ligatures for the Terminals pane.

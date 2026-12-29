@@ -1,0 +1,108 @@
+.pane {
+	flex: 1 1 0;
+	min-inline-size: 0;
+	min-block-size: 0;
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-large);
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+.pane header,
+.actions,
+.pane nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.pane header {
+	justify-content: space-between;
+}
+.pane nav {
+	gap: 14px;
+}
+.pane nav button {
+	background: none;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	padding: 10px 0;
+	color: var(--semantic-color-text-secondary);
+	font: inherit;
+	cursor: pointer;
+}
+.pane nav button[aria-pressed="true"] {
+	color: inherit;
+	border-color: currentColor;
+	font-weight: 600;
+}
+.pane section,
+.pane details,
+.pane nav {
+	border-bottom: 1px solid var(--semantic-color-border-secondary);
+}
+.pane section,
+.pane details {
+	padding-block: 14px;
+}
+.pane summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.pane h3 {
+	font: inherit;
+	font-weight: 600;
+	margin: 0 0 8px;
+}
+.pane p,
+.pane span,
+.pane dt {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.pane p {
+	margin-block: 6px 10px;
+}
+.pane b {
+	font-size: 26px;
+	margin-top: 10px;
+}
+.pane progress {
+	width: 100%;
+	height: 10px;
+	display: block;
+	margin: 5px 0 10px;
+	accent-color: var(--semantic-color-text-positive);
+}
+.pane dl {
+	display: grid;
+	grid-template-columns: 1fr minmax(0, auto);
+	gap: 6px;
+	margin-block: 10px;
+}
+.pane dd {
+	margin: 0;
+	text-align: end;
+}
+.pane code {
+	font: var(--semantic-typography-code-secondary);
+	user-select: text;
+}
+.pane select {
+	background: var(--semantic-color-background-surface);
+	color: inherit;
+	border: 1px solid var(--semantic-color-border-primary);
+	border-radius: 5px;
+	padding: 4px;
+}
+.confirm {
+	padding: 10px;
+	background: var(--semantic-color-background-fill-secondary);
+	margin-block: 8px;
+}
+.confirm .actions {
+	margin-top: 8px;
+}
+.pane summary span {
+	float: right;
+}

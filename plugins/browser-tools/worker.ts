@@ -31,7 +31,7 @@ export default defineFacet((_host, self) => {
 				defineTool({
 					name: "session",
 					description:
-						"Start headless Chromium, optionally with a named profile or downloads:true for temporary artifacts. Save needed artifacts before stop or handoff: both discard them. Get status, open/close tabs, set viewport, stop, or request handoff. For handoff ask an authorized person to use + → Browser Tools in the session tab bar or the controls below the composer within 15 minutes. Wait for their confirmation, then check status for fresh IDs.",
+						"Start headless Chromium, optionally with a named profile or downloads:true for temporary artifacts. Save needed artifacts before stop or handoff: both discard them. Get status, open/close tabs, set viewport, stop, or request handoff. For handoff ask an authorized person to use the controls below the composer within 15 minutes. Wait for their confirmation, then check status for fresh IDs.",
 					parameters: Session,
 					structuredOutputSchema: Result,
 					execute: (input, _api, ctx) => call({ tool: "session", input }, ctx),

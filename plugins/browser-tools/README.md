@@ -76,7 +76,7 @@ Each browser holds up to four temporary records (including pending or failed tra
 
 ## Login and privacy
 
-Use `session({action: "handoff", session})` for login or MFA. The agent should stop and ask a human Admin to respond. In the session tab bar, choose **+ (Add a view) → Browser Tools** to see the current status and controls, even when the configuration comes from Global. This is not Global Settings. Pending requests also appear below the message box. Requests expire after 15 minutes; if the pane shows **No active browser**, ask for a fresh request.
+Use `session({action: "handoff", session})` for login or MFA. The agent should stop and ask a human Admin to respond. Use the controls below the message box, even when the configuration comes from Global. **Stop browser** is also available during headless work. Requests expire after 15 minutes. If the prompt disappears, ask for a fresh request.
 
 **Approve and open window** closes the headless browser and opens a manual window with the same dedicated profile. Navigate to the site yourself. **Close window and return control** closes the window and starts headless Chromium with fresh IDs. Ask the agent to get `status` and navigate again. Unsaved state and session cookies may be lost on either restart. Declining stays headless. No automation, page reads or captures are available during handoff.
 
@@ -87,4 +87,4 @@ Use `session({action: "handoff", session})` for login or MFA. The agent should s
 
 ## Checks
 
-`npm test` runs the offline lifecycle, permission and profile checks. `BROWSER_TEST=1 npm test` also exercises the installed Chromium against loopback fixtures, both directly and through an isolated Pi. It also opens a test session in headless Chromium, adds a Global configuration, checks the prompt and declines from the Browser Tools pane. Set `CHROMIUM_BIN` if not detected. `npm run test:page` checks the approval controls in Chromium. Tests simulate visible launches; none require opening a desktop window.
+`npm test` runs the offline lifecycle, permission and profile checks. `BROWSER_TEST=1 npm test` also exercises the installed Chromium against loopback fixtures, both directly and through an isolated Pi. It also opens a test session in headless Chromium, adds a Global configuration, checks the prompt and declines and stops the browser below the composer. Set `CHROMIUM_BIN` if not detected. `npm run test:page` checks the approval controls in Chromium. Tests simulate visible launches; none require opening a desktop window.

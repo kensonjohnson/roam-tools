@@ -8,7 +8,7 @@ import { DESKTOP, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
 import { BrowserKind, type Command } from "../contract.ts";
 
 it(
-	"shows a global handoff in the composer and lets a person decline from the session pane",
+	"lets a person decline a global handoff and stop headless Chromium below the composer",
 	{ skip: process.env.BROWSER_TEST !== "1" },
 	async (t) => {
 		const page = await openPage(
@@ -51,23 +51,24 @@ it(
 				context,
 				{ principal: { kind: "worker", session: sessionOf(workspace) } },
 			);
-		await browser.click("[data-coding-add]");
-		await browser.click('[data-coding-add-item="kenson.browser.handoff"]');
-		const pane = "[data-browser-pane]";
-		await browser.wait(`document.querySelector('${pane}')?.innerText.includes('No active browser')`);
+		const stop = '[data-composer-below] [data-browser-action="stop"]';
+		assert.equal(await browser.text(stop), "");
 		const start = await run({ tool: "session", input: { action: "start" } });
 		assert.ok(start.kind === "status" && start.session, JSON.stringify(start));
+		await browser.wait(`document.querySelector('${stop}')?.checkVisibility()`);
 		const pending = await run({ tool: "session", input: { action: "handoff", session: start.session } });
 		assert.ok(pending.kind === "status" && pending.phase === "pending");
 		const prompt = '[data-composer-below] [data-browser-action="open"]';
 		await browser.wait(`document.querySelector('${prompt}')?.checkVisibility()`);
 		assert.equal(await browser.text(prompt), "Approve and open window");
-		assert.equal(await browser.text(`${pane} [data-browser-action="open"]`), "Approve and open window");
-		await browser.click(`${pane} [data-browser-action="deny"]`);
-		await browser.wait(`document.querySelector('${pane}')?.innerText.includes('Running headlessly')`);
-		assert.equal(await browser.text(prompt), "");
-		await browser.click(`${pane} [data-browser-action="stop"]`);
-		await browser.wait(`document.querySelector('${pane}')?.innerText.includes('No active browser')`);
+		await browser.click('[data-composer-below] [data-browser-action="deny"]');
+		await browser.wait(
+			`!document.querySelector('${prompt}') && document.querySelector('${stop}')?.checkVisibility()`,
+		);
+		await browser.click(stop);
+		await browser.wait(
+			`!document.querySelector('${stop}') && !document.querySelector('[data-composer-below]')?.innerText.includes('Browser operation in progress')`,
+		);
 		assert.deepEqual(await run({ tool: "session", input: { action: "status" } }), {
 			kind: "status",
 			phase: "idle",

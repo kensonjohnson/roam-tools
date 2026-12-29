@@ -1,5 +1,9 @@
 # Browser Tools changes
 
+## [0.3.0]
+
+- Replace the session pane with contextual controls below the composer, including Stop during headless work. Visible windows still require human approval.
+
 ## [0.2.0]
 
 - Add opt-in headless downloads and temporary artifacts with bounded reads, cancellation and explicit no-overwrite saves to session uploads. Keep v1 and v2 callers working.

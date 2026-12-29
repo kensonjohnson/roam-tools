@@ -8,6 +8,7 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Gortex](plugins/gortex/README.md) adds an owner dashboard for indexes and token savings, plus repository briefings and read guidance alongside Roam MCP.
 - [Session Stats](plugins/session-stats/README.md) — See the latest and recent average output tokens per second in the composer footer.
 - [Slack Reader](plugins/slack/README.md) — Search Slack workspaces, read channels, DMs and threads, and download files.
+- [Subagent Policy](plugins/subagent-policy/README.md) suggests available OpenAI Codex models by task without intercepting subagent creation.
 - [Terminal Typography](plugins/terminal-typography/README.md) — Choose a local font, size and programming ligatures for the Terminals pane.
 
 ## Skills

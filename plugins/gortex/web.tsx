@@ -24,7 +24,7 @@ export default defineFacet((_host, self) => {
 		views: [],
 		configuration: true,
 		hiddenLine: messages.message("hidden"),
-		title: messages.message("title"),
+		title: messages.message("guidanceTitle"),
 		icon: SearchIcon,
 		settings: { component: Settings, read: ["mode"] },
 	});
@@ -54,6 +54,7 @@ export function Settings({ held, readOnly }: ThingSettingsProps<typeof Guidance,
 					))}
 				</select>
 			</label>
+			<Text>{t(`${held.data.mode}Hint` as const)}</Text>
 			<ErrorLine text={action.error} />
 		</Stack>
 	);

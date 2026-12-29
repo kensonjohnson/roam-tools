@@ -33,14 +33,14 @@ For a tool preset, use the arguments your `gortex mcp --help` lists, for example
 
 ## Enable guidance
 
-[Enable the collection](../../README.md#install-locally) and **Gortex** (`kenson.gortex`). As a human Admin, add **Gortex** in the trusted project or session's Settings. The nearest setting applies. Participant agents with Work on their machine receive the briefing when Code Mode and the `mcp__gortex` tools are available. The prompt section stays in effect across compaction and refreshes when the conversation changes folders.
+[Enable the collection](../../README.md#install-locally) and **Gortex** (`kenson.gortex`). As a human Admin, add **Gortex Guidance** in Global Settings or in a trusted project or session's Settings. The nearest setting applies. If you already added the setting as **Gortex**, keep it. You can rename it from its ⋯ menu. Participant agents with Work on their machine receive the briefing when Code Mode and the `mcp__gortex` tools are available. The prompt section stays in effect across compaction and refreshes when the conversation changes folders.
 
 | Read guidance | Behavior |
 | --- | --- |
-| Deny (default) | Honor Gortex's request to block a read and show its reason. |
-| Enrich | Ask Gortex for extra context alongside results. |
-| Nudge | Ask for reminders to use graph tools. |
-| Consult first | Let Gortex unlock reads after graph consultation. |
+| Enforce Gortex (default) | Gortex can block direct file reads and ask the agent to use its MCP tools instead. |
+| Enrich results | Add relevant context to tool results. |
+| Suggest Gortex | Remind agents to use Gortex without blocking direct file reads. |
+| Require consultation | Gortex can allow direct file reads after the agent consults the graph. |
 | Briefing only | Skip tool hooks. Keep the briefing and MCP tools. |
 
 Gortex decides which calls to block or annotate. Guidance applies to direct and nested calls. A note for a call inside Code Mode goes to the model alongside the script result, without changing the script's data. Review actual edits in Roam's Changes pane. There is no separate diff renderer.
@@ -51,7 +51,7 @@ Try asking: “Use Gortex to find the callers of `parseConfig` in this checkout.
 return await api("mcp__gortex")
 ```
 
-If the namespace is missing, check the session's **Settings → mcp.json**, the server name and the machine's PATH. Hiding **Gortex** removes the hooks, not the MCP connection. Disable the server in its file to remove graph access. Disabling a machine file affects its other servers too.
+If the namespace is missing, check the session's **Settings → mcp.json**, the server name and the machine's PATH. Hiding **Gortex Guidance** removes the hooks, not the MCP connection. Disable the server in its file to remove graph access. Disabling a machine file affects its other servers too.
 
 ## Privacy and failures
 

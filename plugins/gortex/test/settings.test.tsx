@@ -26,9 +26,13 @@ it("defaults to deny and lets only human admins change guidance", async () => {
 	page.render(<Panel workspace={page.team} thing={thing} />);
 	const mode = await page.screen.findByLabelText<HTMLSelectElement>("Read guidance");
 	assert.equal(mode.value, "deny");
+	assert.equal(mode.selectedOptions[0]?.text, "Enforce Gortex");
+	await page.screen.findByText(/block direct file reads/);
 	mode.focus();
-	await page.user.keyboard("n");
+	await page.user.keyboard("s");
 	await waitFor(() => assert.equal(mode.value, "nudge"));
+	assert.equal(mode.selectedOptions[0]?.text, "Suggest Gortex");
+	await page.screen.findByText(/without blocking direct file reads/);
 	await page.setRole("participant");
 	await waitFor(() => assert.ok(page.screen.getByLabelText<HTMLSelectElement>("Read guidance").disabled));
 	assert.equal(page.screen.getByLabelText<HTMLSelectElement>("Read guidance").value, "nudge");

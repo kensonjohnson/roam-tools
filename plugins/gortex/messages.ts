@@ -2,6 +2,7 @@ import { gortex } from "./plugin.ts";
 export const messages = gortex.messages({
 	en: {
 		title: "Gortex",
+		guidanceTitle: "Gortex Guidance",
 		owners: "Only Pi owners can see the Gortex dashboard.",
 		loading: "Loading Gortex…",
 		refresh: "Refresh",
@@ -60,10 +61,15 @@ export const messages = gortex.messages({
 		edit: "Change read guidance",
 		note: "Requires the gortex MCP server in mcp.json. Runs gortex hook where agents work. Gortex sees paths, search terms and shell commands. Hiding this setting does not disable MCP.",
 		mode: "Read guidance",
-		deny: "Deny reads when Gortex requests it",
-		enrich: "Enrich tool results",
-		nudge: "Nudge toward graph tools",
-		"consult-unlock": "Allow reads after consulting Gortex",
+		deny: "Enforce Gortex",
+		enrich: "Enrich results",
+		nudge: "Suggest Gortex",
+		"consult-unlock": "Require consultation",
 		brief: "Briefing only",
+		denyHint: "Gortex can block direct file reads and ask the agent to use its MCP tools instead.",
+		enrichHint: "Gortex adds relevant context to tool results.",
+		nudgeHint: "Remind agents to use Gortex without blocking direct file reads.",
+		"consult-unlockHint": "Gortex can allow direct file reads after the agent consults the graph.",
+		briefHint: "Add the repository briefing to the prompt without checking tool calls.",
 	},
 });

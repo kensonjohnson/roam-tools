@@ -3,37 +3,13 @@ import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, Workspace } from "@earendil-works/pi-roam/v1";
 import { envPathsOn, makeThing, Things } from "@earendil-works/pi-roam/v1/server";
-import { owner, TEST_MODEL_PROVIDER, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { testAgent } from "../../../test/agent.ts";
 import { BrowserKind, BrowserKindV1, BrowserKindV2 } from "../contract.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
 it("checks access for every call and keeps window approval out of agent tools", async (t) => {
-	const server = await testServer({ plugins: [root, TEST_MODEL_PROVIDER] }, context);
-	const h = await testHarness(server, { plugins: [root] }, context).catch(async (e) => {
-		await server.close(context);
-		throw e;
-	});
-	t.after(async () => {
-		try {
-			await h.close(context);
-		} finally {
-			await server.close(context);
-		}
-	});
-	const workspace = h.workspace;
-	const principal = await owner(server, context);
-	const run = async (code: string) => {
-		h.respond([
-			fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }),
-			fauxAssistantMessage("Done"),
-		]);
-		assert.equal((await h.ask("Run the test", context)).status, "done");
-		return h.results().at(-1)!.text;
-	};
+	const { server, harness, workspace, principal, run } = await testAgent(t, import.meta.url);
 	const status = "return await tools.kenson__browser__tools__session({action:'status'})";
 	assert.match(await run(status), /access_denied/);
 	const { thing } = await server.host.root(
@@ -47,7 +23,7 @@ it("checks access for every call and keeps window approval out of agent tools", 
 		context,
 	);
 	assert.match(await run(status), /idle/);
-	await h.host.root(async (ctx) => {
+	await harness.host.root(async (ctx) => {
 		const ref = await ctx.get(BrowserKind.contract, { workspace, thing });
 		assert.ok(ref.run);
 		assert.equal(ref.decide, undefined);
@@ -155,7 +131,7 @@ it("checks access for every call and keeps window approval out of agent tools", 
 				assert.ok(stopped.kind === "status" && stopped.phase === "idle");
 			}
 			await (await ctx.get(Workspace, { workspace })).setRole!(
-				{ party: { kind: "agent", session: h.session }, role: "viewer" },
+				{ party: { kind: "agent", session: harness.session }, role: "viewer" },
 				ctx,
 			);
 		},

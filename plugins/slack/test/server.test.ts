@@ -4,32 +4,17 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, until, Workspace } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { CredentialSignIns } from "@earendil-works/pi-roam/v1/server/auth";
-import {
-	owner,
-	TEST_MODEL_PROVIDER,
-	testHarness,
-	testServer,
-	thingsStore,
-	within,
-} from "@earendil-works/pi-roam/v1/testing";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { thingsStore, within } from "@earendil-works/pi-roam/v1/testing";
+import { testAgent } from "../../../test/agent.ts";
 import { Connection } from "../contract.ts";
 import { redirectUrl, scopes } from "../manifest.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
-
 it("binds a native PKCE sign-in to one connection, rotates in the vault and checks access on every read", async (t) => {
-	const server = await testServer({ plugins: [root, TEST_MODEL_PROVIDER] }, context);
-	t.after(() => server.close(context));
-	const h = await testHarness(server, { plugins: [root] }, context);
-	t.after(() => h.close(context));
-	const workspace = h.workspace;
-	const principal = await owner(server, context);
+	const { server, harness, workspace, principal, run: script } = await testAgent(t, import.meta.url);
 	const store = await thingsStore(server.host, context);
 	const parent = store.pi;
 	const create = (name: string, place = workspace) =>
@@ -45,17 +30,10 @@ it("binds a native PKCE sign-in to one connection, rotates in the vault and chec
 		);
 	const { thing } = await create("First", parent);
 	const { thing: other } = await create("Other");
-	const run = async (connection?: string, call = `search(${JSON.stringify({ connection, query: "test" })})`) => {
-		const code = `return await tools.kenson__slack__connection__${call}`;
-		h.respond([
-			fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }),
-			fauxAssistantMessage("Done"),
-		]);
-		assert.equal((await h.ask("Test Slack", context)).status, "done");
-		return h.results().at(-1)!.text;
-	};
+	const run = (connection?: string, call = `search(${JSON.stringify({ connection, query: "test" })})`) =>
+		script(`return await tools.kenson__slack__connection__${call}`);
 	assert.match(await run(thing), /not_connected/);
-	await h.host.root(async (ctx) => {
+	await harness.host.root(async (ctx) => {
 		const ref = await ctx.get(Connection.contract, { workspace, thing });
 		assert.ok(ref.readMessages);
 		assert.equal(ref.startSignIn, undefined);
@@ -247,14 +225,14 @@ it("binds a native PKCE sign-in to one connection, rotates in the vault and chec
 	await server.host.root(
 		async (ctx) => {
 			await (await ctx.get(Workspace, { workspace })).setRole!(
-				{ party: { kind: "agent", session: h.session }, role: "viewer" },
+				{ party: { kind: "agent", session: harness.session }, role: "viewer" },
 				ctx,
 			);
 		},
 		context,
 		{ principal },
 	);
-	await h.host.root(async (ctx) => {
+	await harness.host.root(async (ctx) => {
 		assert.equal((await ctx.get(Connection.contract, { workspace, thing })).readMessages, undefined);
 	}, context);
 });

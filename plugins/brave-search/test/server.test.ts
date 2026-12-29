@@ -5,14 +5,11 @@ import { IncomingMessage } from "node:http";
 import https from "node:https";
 import { Socket } from "node:net";
 import { it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, until, Workspace } from "@earendil-works/pi-roam/v1";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
-import { owner, TEST_MODEL_PROVIDER, testHarness, testServer, within } from "@earendil-works/pi-roam/v1/testing";
-import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { within } from "@earendil-works/pi-roam/v1/testing";
+import { testAgent } from "../../../test/agent.ts";
 import { ConnectionKind } from "../contract.ts";
-
-const root = fileURLToPath(new URL("../", import.meta.url));
 
 it("loads the plugin on an isolated Pi, uses the vault and checks current permissions on every call", async (t) => {
 	// Exercise the actual server and worker facets, stubbing only the network boundary.
@@ -42,40 +39,14 @@ it("loads the plugin on an isolated Pi, uses the vault and checks current permis
 			return new EventEmitter();
 		},
 	);
-	const server = await testServer({ plugins: [root, TEST_MODEL_PROVIDER] }, context);
-	const harness = await testHarness(server, { plugins: [root] }, context).catch(async (error) => {
-		await server.close(context);
-		throw error;
-	});
-	t.after(async () => {
-		try {
-			await harness.close(context);
-		} finally {
-			await server.close(context);
-		}
-	});
+	const { server, harness, workspace, principal, run: script } = await testAgent(t, import.meta.url);
 	t.mock.method(dns, "lookup", () => {
 		throw new Error("unexpected network access");
 	});
-	const principal = await owner(server, context);
-	const workspace = harness.workspace;
-	const run = async (
-		code = `return [await tools.kenson__brave__connection__search({query:'test'}),await tools.kenson__brave__connection__read({url:'${url}'})]`,
-	) => {
-		harness.respond([
-			fauxAssistantMessage(
-				[
-					fauxToolCall("codemode", {
-						code,
-					}),
-				],
-				{ stopReason: "toolUse" },
-			),
-			fauxAssistantMessage([fauxText("Done.")]),
-		]);
-		assert.equal((await harness.ask("Try both tools.", context)).status, "done");
-		return harness.results().at(-1)!.text;
-	};
+	const run = () =>
+		script(
+			`return [await tools.kenson__brave__connection__search({query:'test'}),await tools.kenson__brave__connection__read({url:'${url}'})]`,
+		);
 	assert.match(await run(), /access_denied/);
 	const { thing } = await server.host.root(
 		async (ctx) =>
@@ -106,7 +77,7 @@ it("loads the plugin on an isolated Pi, uses the vault and checks current permis
 		context,
 		{ principal },
 	);
-	const enriched = await run(
+	const enriched = await script(
 		`return await tools.kenson__brave__connection__search({query:'test',fetch_content:true})`,
 	);
 	assert.match(enriched, /Offline weather report/);

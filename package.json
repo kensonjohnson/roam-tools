@@ -25,6 +25,7 @@
 		"./codex-quota/contract": "./plugins/codex-quota/contract.ts",
 		"./gortex/contract": "./plugins/gortex/contract.ts",
 		"./ponytail/contract": "./plugins/ponytail/contract.ts",
+		"./subagent-policy/contract": "./plugins/subagent-policy/contract.ts",
 		"./slack/contract": "./plugins/slack/contract.ts",
 		"./browser-tools/contract": "./plugins/browser-tools/contract.ts"
 	},

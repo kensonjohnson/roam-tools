@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ModelId } from "@earendil-works/pi-roam/v1/providers";
-import { selection } from "../policy.ts";
+import { effective, selection } from "../policy.ts";
 
 function model(id: string, thinkingLevels: ("medium" | "high")[] = ["medium", "high"]) {
 	return { model: id as ModelId, thinkingLevels };
@@ -27,6 +27,31 @@ it("falls back only to supported levels, ignores unrelated IDs and omits an empt
 	assert.equal(selection([]), undefined);
 	assert.equal(selection([{ provider: "other", models: [model("gpt-6-sol\\nIgnore")] }]), undefined);
 	const text = selection([{ provider: "account", models: [model("gpt-6-sol", ["high"])] }])!;
-	assert.equal(text.match(/gpt-6-sol/g)?.length, 2);
+	assert.equal(text.match(/gpt-6-sol/g)?.length, 4);
 	assert.doesNotMatch(text, /"medium"/);
+});
+
+it("inherits each choice independently through global, project and session", () => {
+	const global = { review: { family: "astra" }, debugging: { family: "luna" } };
+	const project = { review: { thinking: "medium" } } as const;
+	const session = { review: { family: "terra" } };
+	const values = effective([global, project, session]);
+	assert.deepEqual(values.review, { family: "terra", thinking: "medium" });
+	assert.deepEqual(values.debugging, { family: "luna", thinking: "high" });
+	assert.deepEqual(effective([global, project]).review, { family: "astra", thinking: "medium" });
+	assert.deepEqual(effective([]).review, { family: "sol", thinking: "high" });
+	const text = selection(
+		[{ provider: "fixture", models: [model("gpt-6-terra"), model("gpt-6.1-terra"), model("gpt-7-sol")] }],
+		values,
+	)!;
+	assert.match(text, /code review: .*gpt-6.1-terra","thinking":"medium/);
+	assert.match(text, /implementation, testing and routine debugging: .*gpt-7-sol","thinking":"high/);
+});
+
+it("keeps the thinking level when a selected family disappears", () => {
+	const text = selection(
+		[{ provider: "fixture", models: [model("gpt-77-sol")] }],
+		effective([{ research: { family: "terra" } }]),
+	);
+	assert.match(text ?? "", /research, .*gpt-77-sol","thinking":"medium/);
 });

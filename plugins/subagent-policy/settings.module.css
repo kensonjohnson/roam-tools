@@ -1,0 +1,30 @@
+.task {
+	display: grid;
+	gap: 0.3rem;
+	padding-block: 0.4rem;
+}
+.fields {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.fields label {
+	display: grid;
+	flex: 1 1 9rem;
+	min-width: 0;
+	gap: 0.2rem;
+	font-size: 0.9em;
+}
+.fields select {
+	color: inherit;
+	background: transparent;
+	border: 1px solid currentColor;
+	border-radius: 0.35rem;
+	padding: 0.3rem;
+	font: inherit;
+	width: 100%;
+	min-width: 0;
+}
+.fields select:disabled {
+	opacity: 0.7;
+}

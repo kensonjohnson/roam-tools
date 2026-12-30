@@ -9,7 +9,7 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Ponytail](plugins/ponytail/README.md) adds coding guidance to agent prompts with a choice of intensity per project or session.
 - [Session Stats](plugins/session-stats/README.md) — See the latest and recent average output tokens per second in the composer footer.
 - [Slack Reader](plugins/slack/README.md) — Search Slack workspaces, read channels, DMs and threads, and download files.
-- [Subagent Policy](plugins/subagent-policy/README.md) suggests available OpenAI Codex models by task without intercepting subagent creation.
+- [Subagent Policy](plugins/subagent-policy/README.md) lets you choose OpenAI Codex model families and thinking levels by task, with project and session overrides.
 - [Terminal Typography](plugins/terminal-typography/README.md) — Choose a local font, size and programming ligatures for the Terminals pane.
 
 ## Skills

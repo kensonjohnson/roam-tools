@@ -1,5 +1,9 @@
 # Subagent Policy changes
 
+## [0.2.1]
+
+- Align task, model family and thinking in responsive columns. Show the resolved model directly under its task.
+
 ## [0.2.0]
 
 - Configure five task categories with independent model family and thinking overrides in Global, project and session Settings.

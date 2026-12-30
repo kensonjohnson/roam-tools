@@ -1,4 +1,4 @@
-import { Stack, Text } from "@earendil-works/elanor-react";
+import { Text } from "@earendil-works/elanor-react";
 import { defineFacet, type IdOf, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { THINKING_LEVELS } from "@earendil-works/pi-roam/v1/harness";
 import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
@@ -94,9 +94,14 @@ export function Settings({ workspace, thing, held, readOnly }: ThingSettingsProp
 	}
 	const reset = (value: string) => t(layers.length ? "inherit" : "defaultValue", label(value));
 	return (
-		<Stack gap="small">
-			<Text>{t("note")}</Text>
+		<div className={styles.policy}>
+			<p>{t("note")}</p>
 			{models === undefined ? <Text>{t("loading")}</Text> : !models.length ? <Text>{t("noModels")}</Text> : null}
+			<div className={styles.heading} aria-hidden="true">
+				<span>{t("task")}</span>
+				<span>{t("family")}</span>
+				<span>{t("thinking")}</span>
+			</div>
 			{tasks.map((task) => {
 				const current = values[task];
 				const choice = models && resolve(models, current);
@@ -108,60 +113,64 @@ export function Settings({ workspace, thing, held, readOnly }: ThingSettingsProp
 						models.some((m) => m.family === current.family && m.thinkingLevels.includes(level)),
 				);
 				return (
-					<div className={styles.task} key={task}>
-						<strong>{t(task)}</strong>
-						<div className={styles.fields}>
-							<label>
-								{t("family")}
-								<select
-									aria-label={`${t(task)}: ${t("family")}`}
-									disabled={disabled}
-									value={local[task]?.family ?? ""}
-									onChange={(event) => save({ task, family: event.currentTarget.value || null })}
-								>
-									<option value="">{reset(inherited[task].family)}</option>
-									{options.map((family) => (
-										<option key={family} value={family}>
-											{label(family)}
-										</option>
-									))}
-								</select>
-							</label>
-							<label>
-								{t("thinking")}
-								<select
-									aria-label={`${t(task)}: ${t("thinking")}`}
-									disabled={disabled}
-									value={local[task]?.thinking ?? ""}
-									onChange={(event) =>
-										save({
-											task,
-											thinking: THINKING_LEVELS.find((level) => level === event.currentTarget.value) ?? null,
-										})
-									}
-								>
-									<option value="">{reset(inherited[task].thinking)}</option>
-									{levels.map((level) => (
-										<option key={level} value={level}>
-											{label(level)}
-										</option>
-									))}
-								</select>
-							</label>
+					<fieldset className={styles.task} aria-label={t(task)} key={task}>
+						<div className={styles.name}>
+							<strong>{t(task)}</strong>
+							{models?.length ? (
+								<small data-fallback={!choice || choice.family !== current.family || undefined}>
+									{choice ? (
+										choice.family === current.family ? (
+											<code>{choice.model}</code>
+										) : (
+											t("fallback", choice.model)
+										)
+									) : (
+										t("missing")
+									)}
+								</small>
+							) : null}
 						</div>
-						{models?.length ? (
-							<small>
-								{choice
-									? choice.family === current.family
-										? choice.model
-										: t("fallback", choice.model)
-									: t("missing")}
-							</small>
-						) : null}
-					</div>
+						<label>
+							<span>{t("family")}</span>
+							<select
+								aria-label={`${t(task)}: ${t("family")}`}
+								disabled={disabled}
+								value={local[task]?.family ?? ""}
+								onChange={(event) => save({ task, family: event.currentTarget.value || null })}
+							>
+								<option value="">{reset(inherited[task].family)}</option>
+								{options.map((family) => (
+									<option key={family} value={family}>
+										{label(family)}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{t("thinking")}</span>
+							<select
+								aria-label={`${t(task)}: ${t("thinking")}`}
+								disabled={disabled}
+								value={local[task]?.thinking ?? ""}
+								onChange={(event) =>
+									save({
+										task,
+										thinking: THINKING_LEVELS.find((level) => level === event.currentTarget.value) ?? null,
+									})
+								}
+							>
+								<option value="">{reset(inherited[task].thinking)}</option>
+								{levels.map((level) => (
+									<option key={level} value={level}>
+										{label(level)}
+									</option>
+								))}
+							</select>
+						</label>
+					</fieldset>
 				);
 			})}
 			<ErrorLine text={action.error} />
-		</Stack>
+		</div>
 	);
 }

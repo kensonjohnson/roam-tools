@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "kenson.delegation",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"title": "Subagent Policy",
 	"description": "Choose OpenAI Codex model families and thinking levels for subagent tasks.",
 	"default": "off",

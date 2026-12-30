@@ -63,3 +63,30 @@ it("previews Codex choices, resets one field to inherited and enforces read-only
 	await page.setRole("participant");
 	await waitFor(() => assert.ok(page.screen.getByLabelText<HTMLSelectElement>("Code review: Thinking").disabled));
 });
+
+it("aligns desktop columns and keeps the full set of choices inside narrow panes", async () => {
+	const page = await componentPage({
+		as: "admin",
+		viewport: { width: 640, height: 720, phone: false },
+		colorScheme: "dark",
+	});
+	const thing = await page.make(Policy);
+	page.render(<Panel workspace={page.team} thing={thing} />);
+	await page.screen.findByText("gpt-77-luna");
+	const family = page.screen.getByLabelText("Research & exploration: Model family");
+	const thinking = page.screen.getByLabelText("Research & exploration: Thinking");
+	const task = page.screen.getByText("Research & exploration");
+	const last = page.screen.getByLabelText("Complex debugging: Model family");
+	assert.equal(family.getBoundingClientRect().left, last.getBoundingClientRect().left);
+	assert.equal(family.getBoundingClientRect().top, thinking.getBoundingClientRect().top);
+	assert.ok(family.getBoundingClientRect().left >= task.getBoundingClientRect().right);
+	assert.ok(last.getBoundingClientRect().bottom < window.innerHeight);
+	for (const width of [420, 320]) {
+		await page.setViewport({ width, height: 720, phone: false });
+		assert.ok(task.getBoundingClientRect().bottom <= family.getBoundingClientRect().top);
+		for (const field of page.screen.getAllByRole("combobox")) {
+			const box = field.getBoundingClientRect();
+			assert.ok(box.left >= 0 && box.right <= width && box.width > 0);
+		}
+	}
+});

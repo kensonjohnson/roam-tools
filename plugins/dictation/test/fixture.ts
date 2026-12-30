@@ -24,7 +24,9 @@ export async function fixture(t: TestContext) {
 	await writeFile(
 		binary,
 		`#!${process.execPath}
- console.log('{"ready":true}');
+ const fs=require("node:fs");
+ const vad=!!process.env.ROAM_DICTATION_VAD&&!fs.existsSync(__filename+".legacy");
+ console.log(JSON.stringify(vad?{ready:true,vad}:{ready:true}));
  let buf=Buffer.alloc(0);
  process.stdin.on("data",chunk=>{
  buf=Buffer.concat([buf,chunk]);
@@ -32,7 +34,9 @@ export async function fixture(t: TestContext) {
  const n=buf.readUInt32LE();
  if(n>5120)process.exit(2);
  if(buf.length<4+n)return;
- console.log(JSON.stringify({text:n?"Partial words":"Final words"}));
+ const response={text:n?"Partial words":"Final words"};
+ if(n&&vad)Object.assign(response,{vad,endpoint:fs.existsSync(__filename+".end")});
+ console.log(JSON.stringify(response));
  if(!n)process.exit(0);
  buf=buf.subarray(4+n);
  }

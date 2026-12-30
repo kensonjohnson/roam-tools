@@ -1,4 +1,4 @@
-import { bytes, int, method, obj, oneOf, Server, str } from "@earendil-works/pi-roam/v1";
+import { bool, bytes, evolve, int, method, obj, oneOf, Server, str } from "@earendil-works/pi-roam/v1";
 import { dictationPlugin } from "./plugin.ts";
 
 export const maxFrame = 5120;
@@ -6,7 +6,7 @@ export const maxSeconds = 300;
 const id = str({ min: 36, max: 36 });
 const seq = int({ min: 0, max: 10000 });
 const text = str({ max: 32768 });
-export const Dictation = dictationPlugin.remote("stream", {
+export const DictationV1 = dictationPlugin.remote("stream", {
 	version: 1,
 	params: { composer: id },
 	hostAddress: () => Server(),
@@ -18,3 +18,7 @@ export const Dictation = dictationPlugin.remote("stream", {
 		cancel: method(obj({ id })),
 	},
 });
+
+export const Dictation = evolve(DictationV1, (e) =>
+	e.args("start", obj({ id, autoStop: bool() })).result("push", obj({ text, vad: bool(), endpoint: bool() })),
+);

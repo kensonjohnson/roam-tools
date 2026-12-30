@@ -1,14 +1,16 @@
 import { type Ctx, contribute, defineFacet, forbidden, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { admitOwner, Http } from "@earendil-works/pi-roam/v1/server";
+import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { Dictation, maxSeconds } from "./contract.ts";
-import { dictationPlugin } from "./plugin.ts";
+import { AutoStop, dictationPlugin } from "./plugin.ts";
 import { recognizer } from "./recognizer.ts";
 import { worklet } from "./worklet.ts";
 
 type Caller = Ctx<PiRoamPrincipal>;
 const asset = dictationPlugin.route("capture.js");
 const script = new TextEncoder().encode(worklet);
-export default defineFacet((host) => {
+export default defineFacet((host, facet) => {
+	facet.contribute(Preferences, [AutoStop]);
 	// Restrict script-src to this static worklet. No user content or credentials in this route.
 	contribute(host, dictationPlugin.id("asset"), (self) =>
 		self.contribute(Http, {
@@ -74,9 +76,9 @@ export default defineFacet((host) => {
 				// Until acknowledged, no further frames (including finish) are allowed.
 				stream.seq = -1;
 				try {
-					const text = await stream.helper.request(ctx.abortSignal, pcm ?? new Uint8Array());
+					const reply = await stream.helper.request(ctx.abortSignal, pcm ?? new Uint8Array());
 					stream.seq = seq + 1;
-					return text;
+					return reply;
 				} catch {
 					throw forbidden("Dictation interrupted");
 				} finally {
@@ -84,14 +86,14 @@ export default defineFacet((host) => {
 				}
 			}
 			return {
-				start: async ({ id }, ctx) => {
+				start: async ({ id, autoStop }, ctx) => {
 					const caller = ctx.principal;
 					if (caller?.kind !== "person" || !caller.signIn) throw forbidden("Sign in to dictate");
 					if (busy) return "busy" as const;
 					const helper = recognizer(() => {
 						active = undefined;
 						busy = false;
-					});
+					}, autoStop);
 					busy = true;
 					active = {
 						id,
@@ -112,13 +114,24 @@ export default defineFacet((host) => {
 					}
 				},
 				push: ({ id, seq, pcm }, ctx) => send(id, seq, ctx, pcm),
-				finish: ({ id, seq }, ctx) => send(id, seq, ctx),
+				finish: async ({ id, seq }, ctx) => (await send(id, seq, ctx)).text,
 				cancel: async ({ id }, ctx) => {
 					current(id, ctx).helper.close();
 					return null;
 				},
 			};
 		},
-		{ admit: admitOwner, untraced: true },
+		{
+			admit: admitOwner,
+			untraced: true,
+			accepts: {
+				1: {
+					methods: {
+						start: { args: ({ id }) => ({ id, autoStop: false }) },
+						push: { result: ({ text }) => text },
+					},
+				},
+			},
+		},
 	);
 });

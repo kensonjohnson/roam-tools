@@ -1,23 +1,30 @@
 import { Button, Composer, IconButton } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
+	ErrorLine,
 	PageConnection,
 	StopCircleIcon,
+	SwitchRow,
 	useAction,
 	useHeld,
 	useMessages,
 	useRegistry,
 } from "@earendil-works/pi-roam/v1/web";
+import { type PreferenceControlProps, preferenceView, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prepare } from "./capture.ts";
 import { Dictation, maxSeconds } from "./contract.ts";
 import { inlinePreview } from "./inline.ts";
-import { dictationPlugin } from "./plugin.ts";
+import { AutoStop, dictationPlugin } from "./plugin.ts";
 import { type Problem, record, type Status } from "./recording.ts";
 
 const messages = dictationPlugin.messages({
 	en: {
+		group: "Dictation",
+		auto: "Stop after a pause",
+		hint: "Finish dictation after about 2½ seconds without speech. Nothing is sent automatically.",
+		manual: "Recording · manual stop",
 		dictate: "Dictate in English",
 		stop: "Stop dictation",
 		cancel: "Cancel",
@@ -35,9 +42,36 @@ const messages = dictationPlugin.messages({
 });
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
+	preferenceView(self, {
+		preference: AutoStop,
+		group: messages.message("group"),
+		title: messages.message("auto"),
+		description: messages.message("hint"),
+		component: AutoStopRow,
+	});
 	composerPart(self, { slot: "controls", part: dictationPlugin.id("mic"), component: Microphone });
 	composerPart(self, { slot: "below", part: dictationPlugin.id("preview"), component: Panel });
 });
+
+function AutoStopRow(named: PreferenceControlProps) {
+	const [checked, set] = usePreference(AutoStop);
+	const action = useAction();
+	return (
+		<>
+			<SwitchRow
+				{...named}
+				checked={checked}
+				disabled={action.pending}
+				onChange={(on) => void action.run((ctx) => set(on, ctx))}
+			/>
+			{action.error && (
+				<li>
+					<ErrorLine text={action.error} />
+				</li>
+			)}
+		</>
+	);
+}
 
 // Keep the recording in the below slot: the phone's More menu unmounts its buttons on tap.
 // Each mounted composer has its own actions, even in two panes showing the same conversation.
@@ -72,6 +106,7 @@ function Recording({ insert }: ComposerButtonProps) {
 	const actions = Composer.useActions();
 	const { disabled, readOnly } = Composer.useStatus();
 	const { t } = useMessages(messages);
+	const [autoStop] = usePreference(AutoStop);
 	const [composer] = useState(() => crypto.randomUUID());
 	const hold = useHeld(Dictation, { composer }, []);
 	const service = hold.kind === "ready" ? hold.held.plain : undefined;
@@ -132,7 +167,7 @@ function Recording({ insert }: ComposerButtonProps) {
 		if (active.current || !service || !enabled || document.hidden) return;
 		setError(undefined);
 		void overlap(async (ctx) => {
-			const current = record(service, ctx, prepare, setStatus);
+			const current = record(service, ctx, prepare, setStatus, autoStop);
 			active.current = current;
 			const { final, problem } = await current.done;
 			if (active.current !== current) return;
@@ -203,7 +238,7 @@ function Recording({ insert }: ComposerButtonProps) {
 									style={{ width: 9, height: 9, borderRadius: "50%", background: "#e45151" }}
 								/>
 							)}
-							<output>{t(status.phase)}</output>
+							<output>{t(recording && status.manual ? "manual" : status.phase)}</output>
 							{status.since > 0 && <Timer since={status.since} />}
 							{recording && (
 								<Button density="compact" onClick={() => active.current?.stop()}>

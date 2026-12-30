@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { unlink, writeFile } from "node:fs/promises";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, SIGN_IN_STORAGE } from "@earendil-works/pi-roam/v1";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
@@ -11,7 +12,7 @@ it(
 	"keeps partial words out of the draft and stops capture on cancel, Stop, pagehide and revocation",
 	{ skip: process.env.BROWSER_TEST !== "1" },
 	async (t) => {
-		const { server } = await fixture(t);
+		const { server, binary } = await fixture(t);
 		const harness = await testHarness(server, { plugins: [] }, context);
 		t.after(() => harness.close(context));
 		const { person, name } = await owner(server, context);
@@ -98,6 +99,14 @@ it(
 		await partial.waitFor({ state: "hidden" });
 		assert.deepEqual(await states(), ["ended", "ended", "ended"]);
 		assert.equal(await field.innerText(), "before after");
+		await field.fill("");
+		await mic.click();
+		await partial.waitFor();
+		await writeFile(`${binary}.end`, "");
+		await partial.waitFor({ state: "hidden" });
+		assert.equal(await field.innerText(), "Final words");
+		assert.deepEqual(await states(), ["ended", "ended", "ended", "ended"]);
+		await unlink(`${binary}.end`);
 		await field.fill("");
 		await mic.click();
 		await partial.waitFor();

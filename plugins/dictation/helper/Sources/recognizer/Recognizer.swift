@@ -27,6 +27,12 @@ private func send<T: Encodable>(_ message: T) throws {
     try FileHandle.standardOutput.write(contentsOf: line)
 }
 
+private struct Partial: Encodable {
+    let text: String
+    let endpoint: Bool?
+    let vad: Bool?
+}
+
 @main
 struct Recognizer {
     static func main() async {
@@ -51,28 +57,50 @@ struct Recognizer {
         try await manager.loadModels(from: model)
         try await manager.reset()
         let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
-        try send(["ready": true])
+        let vadPath = ProcessInfo.processInfo.environment["ROAM_DICTATION_VAD"]
+        var detector = vadPath.flatMap(Endpoint.init)
+        var ready = ["ready": true]
+        if vadPath != nil { ready["vad"] = detector != nil }
+        try send(ready)
         while let header = try readExactly(4, allowEOF: true) {
             let count = header.withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(as: UInt32.self))) }
             if count == 0 {
+                if let samples = detector?.finish() {
+                    try await append(samples, to: manager, format: format)
+                }
                 try send(["text": try await manager.finish()])
                 return
             }
             guard count <= 5_120, count.isMultiple(of: 2),
                   let pcm = try readExactly(count) else { throw FrameError.invalidLength }
-            let frames = count / 2
-            let audio = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames))!
-            let samples = audio.floatChannelData![0]
-            audio.frameLength = audio.frameCapacity
-            pcm.withUnsafeBytes { bytes in
-                for i in 0..<frames {
+            let samples = pcm.withUnsafeBytes { bytes in
+                (0..<count / 2).map { i in
                     let value = bytes.loadUnaligned(fromByteOffset: i * 2, as: Int16.self)
-                    samples[i] = Float(Int16(littleEndian: value)) / 32_768
+                    return Float(Int16(littleEndian: value)) / 32_768
                 }
             }
-            try await manager.appendAudio(audio)
-            try await manager.processBufferedAudio()
-            try send(["text": await manager.getPartialTranscript()])
+            let forwarded = await detector?.push(samples) ?? samples
+            if !forwarded.isEmpty {
+                try await append(forwarded, to: manager, format: format)
+                try await manager.processBufferedAudio()
+            }
+            try send(Partial(
+                text: await manager.getPartialTranscript(),
+                endpoint: vadPath.map { _ in detector?.endpoint ?? false },
+                vad: vadPath.map { _ in detector?.available ?? false }
+            ))
         }
+    }
+
+    private static func append(
+        _ samples: [Float], to manager: StreamingUnifiedAsrManager, format: AVAudioFormat
+    ) async throws {
+        guard !samples.isEmpty else { return }
+        let audio = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
+        audio.frameLength = audio.frameCapacity
+        samples.withUnsafeBufferPointer { buffer in
+            audio.floatChannelData![0].update(from: buffer.baseAddress!, count: buffer.count)
+        }
+        try await manager.appendAudio(audio)
     }
 }

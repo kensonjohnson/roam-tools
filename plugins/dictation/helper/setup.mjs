@@ -5,8 +5,13 @@ import { chmod, copyFile, lstat, mkdir, mkdtemp, readdir, rename, rm } from "nod
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import manifest from "./model-files.json" with { type: "json" };
+import vadManifest from "./vad-files.json" with { type: "json" };
 
-const files = /** @type {[string, number, string][]} */ (manifest);
+/** @typedef {[string, number, string][]} Files */
+const files = /** @type {Files} */ (manifest);
+const vadFiles = /** @type {Files} */ (vadManifest);
+const vadSource =
+	"https://huggingface.co/FluidInference/silero-vad-coreml/resolve/b419383c55c110e2c9271fa6ee0ea83d03c70d96/silero-vad-unified-256ms-v6.2.1.mlmodelc";
 
 const revision = "bd13ddde81d3134719c520845346b3252daf3175";
 const origin = "https://huggingface.co/FluidInference/nemotron-labs-unified-asr-0.6b-coreml";
@@ -23,8 +28,9 @@ function run(command, args, options = {}) {
 	return result.stdout;
 }
 
-/** @param {string} directory */
-async function verifyModel(directory) {
+/** @param {string} directory
+ * @param {Files} files */
+async function verifyModel(directory, files) {
 	const entries = await readdir(directory, { recursive: true, withFileTypes: true });
 	const expected = new Set(files.map(([name]) => name));
 	for (const entry of entries) {
@@ -44,9 +50,11 @@ async function verifyModel(directory) {
 }
 
 /** @param {string} directory
- * @param {string | undefined} cache
+ * @param {Files} files
+ * @param {string} base
+ * @param {string} [cache]
  */
-async function stageModel(directory, cache) {
+async function stageModel(directory, files, base, cache) {
 	for (const [name, size] of files) {
 		const path = join(directory, name);
 		await mkdir(dirname(path), { recursive: true });
@@ -68,14 +76,15 @@ async function stageModel(directory, cache) {
 				"--max-time",
 				"900",
 				"--max-filesize",
-				String(size),
+				// Redirect bodies can be larger than the smallest model metadata files.
+				String(Math.max(8192, size)),
 				"--output",
 				path,
-				`${origin}/resolve/${revision}/coreml/${name}`,
+				`${base}/${name}`,
 			]);
 		}
 	}
-	await verifyModel(directory);
+	await verifyModel(directory, files);
 }
 
 async function setup() {
@@ -97,9 +106,18 @@ async function setup() {
 	const stage = await mkdtemp(join(install, ".setup-"));
 	try {
 		const modelDir = existing ? model : join(stage, "model");
+		const vad = join(install, "vad.mlmodelc");
+		const vadDir = join(stage, "vad.mlmodelc");
 		console.log("Verifying pinned Nemotron model (about 621 MB)...");
-		if (existing) await verifyModel(modelDir);
-		else await stageModel(modelDir, cache);
+		if (existing) await verifyModel(modelDir, files);
+		else await stageModel(modelDir, files, `${origin}/resolve/${revision}/coreml`, cache);
+		console.log("Verifying pinned Silero VAD (about 1 MB)...");
+		const installedVad = await lstat(vad).catch((error) => {
+			if (error.code !== "ENOENT") throw error;
+		});
+		if (installedVad && !installedVad.isDirectory()) throw new Error("The installed VAD path is not a directory.");
+		if (installedVad) await verifyModel(vad, vadFiles);
+		else await stageModel(vadDir, vadFiles, vadSource);
 
 		console.log("Building the Swift recognizer...");
 		const build = [
@@ -125,16 +143,23 @@ async function setup() {
 		// Validate that the binary can load the model and finalize, without capturing audio.
 		const smoke = run(recognizer, [modelDir], {
 			stdio: ["pipe", "pipe", "inherit"],
+			env: { ...process.env, ROAM_DICTATION_VAD: installedVad ? vad : vadDir },
 			input: Buffer.alloc(4),
 			timeout: 120_000,
 			killSignal: "SIGKILL",
 		});
 		const lines = smoke.trimEnd().split("\n");
-		if (lines.length !== 2 || JSON.parse(lines[0]).ready !== true || JSON.parse(lines[1]).text !== "") {
+		if (
+			lines.length !== 2 ||
+			JSON.parse(lines[0]).ready !== true ||
+			JSON.parse(lines[0]).vad !== true ||
+			JSON.parse(lines[1]).text !== ""
+		) {
 			throw new Error("Recognizer failed the setup smoke test.");
 		}
 
 		if (!existing) await rename(modelDir, model);
+		if (!installedVad) await rename(vadDir, vad);
 		await rename(recognizer, join(install, "recognizer"));
 		console.log(`Dictation recognizer and model installed in ${install}`);
 	} finally {

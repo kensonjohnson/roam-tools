@@ -3,17 +3,22 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 // The executable is installed separately. A page never supplies a path, arguments or environment.
-export function recognizer(onClose: () => void) {
+export function recognizer(onClose: () => void, autoStop: boolean) {
 	const home = homedir();
 	const dir = join(home, "Library", "Application Support", "roam-tools", "dictation");
 	const child = spawn(join(dir, "recognizer"), [join(dir, "model")], {
 		cwd: dir,
-		env: { HOME: home, PATH: "/usr/bin:/bin" },
+		env: {
+			HOME: home,
+			PATH: "/usr/bin:/bin",
+			...(autoStop ? { ROAM_DICTATION_VAD: join(dir, "vad.mlmodelc") } : {}),
+		},
 		stdio: ["pipe", "pipe", "ignore"],
 	});
 	let pending: { resolve: (value: unknown) => void; reject: () => void } | undefined;
 	let buffer = "";
 	let closed = false;
+	let vad = false;
 	let timeout = setTimeout(close, 30000);
 	function close() {
 		if (closed) return;
@@ -60,8 +65,15 @@ export function recognizer(onClose: () => void) {
 				}
 			});
 			if (!reply || typeof reply !== "object") throw new Error("Invalid reply");
-			if (!pcm && "ready" in reply && reply.ready === true) return "";
-			if (pcm && "text" in reply && typeof reply.text === "string" && reply.text.length <= 32768) return reply.text;
+			if (!pcm && "ready" in reply && reply.ready === true) {
+				// Existing helpers have no detector. Keep them usable for manual dictation.
+				vad = autoStop && "vad" in reply && reply.vad === true;
+				return { text: "", vad, endpoint: false };
+			}
+			if (pcm && "text" in reply && typeof reply.text === "string" && reply.text.length <= 32768) {
+				vad = vad && "vad" in reply && reply.vad === true;
+				return { text: reply.text, vad, endpoint: vad && "endpoint" in reply && reply.endpoint === true };
+			}
 			throw new Error("Invalid reply");
 		} finally {
 			signal?.removeEventListener("abort", close);

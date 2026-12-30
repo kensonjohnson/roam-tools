@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "kenson.dictation",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Dictation",
 	"description": "Dictate English messages into the composer with local recognition on the Mac running Pi.",
 	"requires": ["pi.transcript"]

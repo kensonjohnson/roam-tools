@@ -10,10 +10,10 @@ Speak an English message on your Mac or iPhone and review it before sending. Rec
 
 ## Use
 
-Tap the microphone beside Send (or in More), allow microphone access, and wait for **Recording**. Say, for example, “Run the tests and summarize any failures.” The preview underneath the composer is separate from your draft.
+Tap the microphone beside Send (or in More), allow microphone access, and wait for **Recording**. Say, for example, “Run the tests and summarize any failures.” Live words appear in lighter text at the caret, replacing any selection in the preview only. Typing, attachments and Send pause during dictation. The timer, Stop and Cancel stay below the composer.
 
 - Tap the stop icon or **Stop dictation** to insert the final words at the current caret or selection. Recording also stops at five minutes. Edit the draft and send it yourself.
-- **Cancel** discards the preview. Leaving the page, backgrounding the app, a microphone interruption or a lost connection cancels the recording. Audio is never replayed after reconnection.
+- **Cancel** discards the preview and keeps the original draft. One Undo removes a finished dictation. Leaving the page, backgrounding the app, a microphone interruption or a lost connection cancels the recording. Audio is never replayed after reconnection.
 - Only one recording can run on the Mac at a time. If setup fails, check the [helper instructions](helper/README.md). There is no remote transcription fallback.
 
 ## Access and privacy

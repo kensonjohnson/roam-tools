@@ -12,6 +12,7 @@ import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prepare } from "./capture.ts";
 import { Dictation, maxSeconds } from "./contract.ts";
+import { inlinePreview } from "./inline.ts";
 import { dictationPlugin } from "./plugin.ts";
 import { type Problem, record, type Status } from "./recording.ts";
 
@@ -68,6 +69,7 @@ function Panel(props: ComposerButtonProps) {
 }
 function Recording({ insert }: ComposerButtonProps) {
 	const slot = useSlot();
+	const actions = Composer.useActions();
 	const { disabled, readOnly } = Composer.useStatus();
 	const { t } = useMessages(messages);
 	const [composer] = useState(() => crypto.randomUUID());
@@ -78,6 +80,23 @@ function Recording({ insert }: ComposerButtonProps) {
 	const [status, setStatus] = useState<Status>();
 	const [error, setError] = useState<Problem>();
 	const active = useRef<ReturnType<typeof record> | undefined>(undefined);
+	const controls = useRef<HTMLDivElement>(null);
+	const preview = useRef<ReturnType<typeof inlinePreview>>(undefined);
+	const [fallback, setFallback] = useState(false);
+	const running = !!status;
+	useLayoutEffect(() => {
+		if (!running || !controls.current) return;
+		const view = inlinePreview(controls.current, actions);
+		preview.current = view;
+		setFallback(!view);
+		return () => {
+			view?.close();
+			preview.current = undefined;
+		};
+	}, [running, actions]);
+	useLayoutEffect(() => {
+		if (status?.text) preview.current?.show(status.text);
+	}, [status?.text]);
 	const cancel = useCallback(() => {
 		const current = active.current;
 		active.current = undefined;
@@ -120,7 +139,10 @@ function Recording({ insert }: ComposerButtonProps) {
 			active.current = undefined;
 			setStatus(undefined);
 			setError(problem);
-			if (final && !document.hidden) insert(final);
+			if (final && !document.hidden) {
+				if (preview.current?.changed()) setError("interrupted");
+				else insert(final);
+			}
 		});
 	}
 	const recording = status?.phase === "recording";
@@ -128,6 +150,7 @@ function Recording({ insert }: ComposerButtonProps) {
 	useLayoutEffect(() => {
 		slot.button = service ? (
 			<IconButton
+				data-dictation-mic=""
 				type="button"
 				hierarchy="tertiary"
 				aria-label={label}
@@ -162,7 +185,7 @@ function Recording({ insert }: ComposerButtonProps) {
 	});
 	if (!error && !status) return null;
 	return (
-		<div style={{ minWidth: 0, width: "100%" }}>
+		<div ref={controls} style={{ minWidth: 0, width: "100%" }}>
 			<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
 				{error ? (
 					<>
@@ -194,7 +217,7 @@ function Recording({ insert }: ComposerButtonProps) {
 					)
 				)}
 			</div>
-			{status?.text && <Preview text={status.text} />}
+			{status?.text && fallback && <Preview text={status.text} />}
 		</div>
 	);
 }

@@ -58,15 +58,28 @@ it(
 		await field.press("End");
 		for (let i = 0; i < 5; i++) await field.press("ArrowLeft");
 		assert.deepEqual(await states(), []);
-		const partial = page.getByText("Partial words", { exact: true });
+		const preview = page.locator("[data-composer-field] [data-dictation-preview]");
+		const partial = preview.getByText("Partial words", { exact: true });
+		const send = page.locator("[data-composer-send]");
+		const attach = page.locator("[data-composer-attach]");
 		await mic.click();
 		await partial.waitFor();
-		assert.equal(await field.innerText(), "before after");
+		assert.equal(await preview.innerText(), "before Partial words after");
+		assert.equal(await page.locator("[data-composer-below]").getByText("Partial words").count(), 0);
+		assert.equal(await field.isVisible(), false);
+		for (const button of [send, attach])
+			assert.equal(await button.evaluate((node) => node.hasAttribute("inert")), true);
+		await page.keyboard.type("not part of the message");
+		await page.keyboard.press("Enter");
+		assert.equal(await field.textContent(), "before after");
 		assert.deepEqual(await states(), ["live"]);
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		await page.getByRole("button", { name: "Cancel", exact: true }).click();
 		await partial.waitFor({ state: "hidden" });
 		assert.deepEqual(await states(), ["ended"]);
+		assert.equal(await field.isVisible(), true);
+		for (const button of [send, attach])
+			assert.equal(await button.evaluate((node) => node.hasAttribute("inert")), false);
 		assert.equal(await field.innerText(), "before after");
 		await mic.click();
 		await partial.waitFor();
@@ -74,14 +87,21 @@ it(
 		await partial.waitFor({ state: "hidden" });
 		assert.equal(await field.innerText(), "before Final words after");
 		assert.deepEqual(await states(), ["ended", "ended"]);
+		await field.press("ControlOrMeta+z");
+		assert.equal(await field.innerText(), "before after");
+		await field.press("End");
+		for (let i = 0; i < 5; i++) await field.press("Shift+ArrowLeft");
 		await mic.click();
 		await partial.waitFor();
+		assert.equal(await preview.innerText(), "before Partial words");
 		await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
 		await partial.waitFor({ state: "hidden" });
 		assert.deepEqual(await states(), ["ended", "ended", "ended"]);
-		assert.equal(await field.innerText(), "before Final words after");
+		assert.equal(await field.innerText(), "before after");
+		await field.fill("");
 		await mic.click();
 		await partial.waitFor();
+		assert.equal(await preview.innerText(), "Partial words");
 		await server.host.root(
 			async (ctx) => (await ctx.get(SignIns, {})).revoke({ person, signIn: issued.signIn }, ctx),
 			context,

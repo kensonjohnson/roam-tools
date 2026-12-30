@@ -1,7 +1,7 @@
 {
 	"name": "@kensonjohnson/roam-tools",
 	"version": "0.1.0",
-	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, Gortex, Ponytail, session stats, Slack, subagent policy and terminal typography.",
+	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, device sign-in, Gortex, Ponytail, session stats, Slack, subagent policy and terminal typography.",
 	"repository": "github:kensonjohnson/roam-tools",
 	"keywords": [
 		"pi-roam-plugin"
@@ -42,6 +42,8 @@
 		"@types/jsdom": "30.0.0",
 		"@types/node": "22.19.19",
 		"@types/turndown": "5.0.6",
+		"esbuild": "0.28.2",
+		"qr": "0.7.3",
 		"typescript": "7.1.1-rc"
 	},
 	"dependencies": {
@@ -53,7 +55,8 @@
 	},
 	"scripts": {
 		"format": "biome check --write .",
-		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"build:device-sign-in": "node plugins/device-sign-in/src/build.mjs",
+		"check": "node plugins/device-sign-in/src/build.mjs --check && tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/*.test.ts\" \"skills/test/*.test.ts\"",
 		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 --test-force-exit \"plugins/*/test/*.test.tsx\""
 	}

@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.devicesignin",
+	"version": "0.1.0",
+	"title": "Device Sign-In",
+	"description": "Scan or paste a one-time device link inside a signed-out Home Screen web app.",
+	"default": "off",
+	"requires": ["pi.sign-in"]
+}

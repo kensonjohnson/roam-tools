@@ -1,7 +1,7 @@
 {
 	"name": "@kensonjohnson/roam-tools",
 	"version": "0.1.0",
-	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, device sign-in, Gortex, Ponytail, session stats, Slack, subagent policy and terminal typography.",
+	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, device sign-in, dictation, Gortex, Ponytail, session stats, Slack, subagent policy and terminal typography.",
 	"repository": "github:kensonjohnson/roam-tools",
 	"keywords": [
 		"pi-roam-plugin"
@@ -11,6 +11,8 @@
 	"files": [
 		"plugins/*/*.{ts,tsx,mjs,json,md,css}",
 		"plugins/terminal-typography/fonts/",
+		"plugins/dictation/helper/*.{mjs,swift,json,resolved,md}",
+		"plugins/dictation/helper/Sources/",
 		"skills/*/SKILL.md",
 		"skills/planning/references/ticket-store.md",
 		"skills/roam-tools-state.mjs"
@@ -23,6 +25,7 @@
 	"exports": {
 		"./brave-search/contract": "./plugins/brave-search/contract.ts",
 		"./codex-quota/contract": "./plugins/codex-quota/contract.ts",
+		"./dictation/contract": "./plugins/dictation/contract.ts",
 		"./gortex/contract": "./plugins/gortex/contract.ts",
 		"./ponytail/contract": "./plugins/ponytail/contract.ts",
 		"./subagent-policy/contract": "./plugins/subagent-policy/contract.ts",

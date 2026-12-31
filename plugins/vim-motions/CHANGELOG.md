@@ -1,5 +1,9 @@
 # Vim Motions changes
 
+## [0.3.1]
+
+- Send with `Ctrl+Enter` in Insert mode. Plain `Enter` still adds a line.
+
 ## [0.3.0]
 
 - Use `jj` or `jk` to leave Insert mode, `Space` then `w` to send in Normal mode, and `D` to delete through the end of the line.

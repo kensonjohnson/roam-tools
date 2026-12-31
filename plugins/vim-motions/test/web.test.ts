@@ -7,7 +7,7 @@ import { owner, TEST_MODEL_PROVIDER, testHarness, testServer } from "@earendil-w
 import { chromium } from "playwright";
 
 it(
-	"uses the real composer for modal edits, Insert escapes and Normal send shortcuts",
+	"uses the real composer for modal edits, Insert escapes and send shortcuts in both modes",
 	{ skip: process.env.BROWSER_TEST !== "1" },
 	async (t) => {
 		const server = await testServer(
@@ -225,6 +225,15 @@ it(
 		await page.waitForFunction(
 			() => document.querySelector("[data-message][contenteditable=true]")?.textContent === "",
 		);
+		assert.equal(await mode.textContent(), "INSERT");
+		// Send from Insert, including the last j even if the escape timer hasn't expired.
+		await field.click();
+		await page.keyboard.type("send project j");
+		await field.press("Control+Enter");
+		await page.waitForFunction(
+			() => document.querySelector("[data-message][contenteditable=true]")?.textContent === "",
+		);
+		await page.getByText("send project j", { exact: true }).first().waitFor();
 		assert.equal(await mode.textContent(), "INSERT");
 		assert.deepEqual(server.errors, []);
 	},

@@ -208,7 +208,8 @@ export function attach(
 			return;
 		}
 		const redo = event.ctrlKey && event.key === "r" && vim.mode !== "INSERT";
-		if (event.ctrlKey && !redo) return;
+		const insertEnter = vim.mode === "INSERT" && event.key === "Enter";
+		if (event.ctrlKey && !redo && !insertEnter) return;
 		const key = escapePair ? "Escape" : redo ? "Ctrl+r" : event.key;
 		if (event.shiftKey && key === "Enter") return;
 		if (
@@ -235,8 +236,10 @@ export function attach(
 		event.preventDefault();
 		event.stopPropagation();
 		if (key === " " && !plain && !vim.pending) return;
-		if (key === "Enter" && vim.mode === "INSERT") {
-			if (!event.repeat) actions.insert("\n");
+		if (insertEnter) {
+			if (event.repeat) return;
+			if (event.ctrlKey) actions.submit();
+			else actions.insert("\n");
 			return;
 		}
 		const before = snapshot(field, actions);

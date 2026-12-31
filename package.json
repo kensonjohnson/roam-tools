@@ -1,7 +1,7 @@
 {
 	"name": "@kensonjohnson/roam-tools",
 	"version": "0.1.0",
-	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, device sign-in, dictation, Gortex, Ponytail, session stats, Slack, subagent policy and terminal typography.",
+	"description": "Native Pi Roam skills and plugins for Brave Search, browser automation, Codex quota, device sign-in, dictation, Gortex, Ponytail, session stats, Slack, subagent policy, terminal typography and Vim motions.",
 	"repository": "github:kensonjohnson/roam-tools",
 	"keywords": [
 		"pi-roam-plugin"

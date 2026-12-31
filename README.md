@@ -13,6 +13,7 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Slack Reader](plugins/slack/README.md) — Search Slack workspaces, read channels, DMs and threads, and download files.
 - [Subagent Policy](plugins/subagent-policy/README.md) lets you choose OpenAI Codex model families and thinking levels by task, with project and session overrides.
 - [Terminal Typography](plugins/terminal-typography/README.md) — Choose a local font, size and programming ligatures for the Terminals pane.
+- [Vim Motions](plugins/vim-motions/README.md) adds optional Vim editing to desktop messages. Enter adds a line in Insert mode and sends in Normal mode.
 
 ## Skills
 

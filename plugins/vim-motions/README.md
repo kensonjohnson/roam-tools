@@ -1,0 +1,33 @@
+# Vim Motions
+
+Edit desktop message drafts with Vim keys. Start in Insert mode, type a message and press **Enter** for a new line. Press **Esc**, then **Enter** to send. The mode and any unfinished command appear below the composer.
+
+## Setup
+
+Install the plugin as described in the [repository README](../../README.md). In **Your settings → Preferences → Message composer**, turn on **Vim motions**. The switch is off by default and follows your account. It only changes composers on devices with a fine primary pointer, such as a mouse or trackpad. Phones keep their usual controls.
+
+## Keys
+
+| Action | Keys |
+| --- | --- |
+| Enter Normal mode or cancel a pending command | `Esc` |
+| Insert before or after the cursor, at the first nonblank or at the end of a line | `i`, `a`, `I`, `A` |
+| Open a line below or above | `o`, `O` |
+| Move by character, logical line or word | `h j k l`, `w b e` |
+| Go to line start, first nonblank, line end, first or last line | `0`, `^`, `$`, `gg`, `G` |
+| Find a character on this line, repeat or reverse | `f F t T`, `;`, `,` |
+| Select characters or lines | `v`, `V` |
+| Delete, change or yank a motion or selection | `d`, `c`, `y` |
+| Delete, change or yank a line | `dd`, `cc`, `yy` |
+| Delete or replace a character, paste after or before | `x`, `r`, `p`, `P` |
+| Undo or redo a native edit | `u`, `Ctrl+r` |
+
+Try `3w`, `2dd`, `d3w`, `ciw`, `daw`, `ci"` or `di(`. Inner and around objects cover words, quotes, backticks and paired brackets. There is no command line or leader key.
+
+**Enter** does not send in Visual mode or during a pending command. Suggestion lists and input methods get their own keys first. With an empty draft and a running agent, **Esc** keeps Roam's Stop action. Clicking the field or leaving it returns to Insert mode. Roam's Send button and modified Enter shortcuts still work.
+
+## Limits and privacy
+
+Vim edits use the composer's native draft and undo history. A change followed by typing can take more than one undo step. Motions use actual lines, not soft wraps. Commands that would cut or copy mention or attachment chips do nothing. Edit those with the native controls in Insert mode.
+
+The plugin keeps one text register in memory per mounted composer. It never reads or writes the system clipboard, stores drafts separately or exposes agent tools. Only the preference is saved by the plugin. The caret adapter relies on the composer markup in Pi Roam 1.12. If the field cannot be found, the mode label stays absent and native keys still apply.

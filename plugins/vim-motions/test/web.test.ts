@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { BACKGROUND_CONTEXT as context, SIGN_IN_STORAGE } from "@earendil-works/pi-roam/v1";
+import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
+import { owner, TEST_MODEL_PROVIDER, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
+import { chromium } from "playwright";
+
+it(
+	"uses the real composer for modal edits and only submits on Normal Enter",
+	{ skip: process.env.BROWSER_TEST !== "1" },
+	async (t) => {
+		const server = await testServer(
+			{ plugins: [fileURLToPath(new URL("../", import.meta.url)), TEST_MODEL_PROVIDER] },
+			context,
+		);
+		t.after(() => server.close(context));
+		const harness = await testHarness(server, { plugins: [] }, context);
+		t.after(() => harness.close(context));
+		const { person, name } = await owner(server, context);
+		const issued = await server.host.root(
+			async (ctx) =>
+				(await ctx.get(SignIns, {})).issue(
+					{ person, name, subject: person, provider: "test", label: "vim test", kind: "browser" },
+					ctx,
+				),
+			context,
+		);
+		const browser = await chromium.launch({
+			headless: true,
+		});
+		t.after(() => browser.close());
+		const page = await browser.newPage();
+		const origin = `http://127.0.0.1:${server.port}`;
+		await page.goto(`${origin}/_pi-roam/signed-in`);
+		await page.evaluate(([key, token]) => localStorage.setItem(key, token), [SIGN_IN_STORAGE, issued.token] as const);
+		await page.goto(`${origin}/at/w/${harness.workspace}`);
+		page.setDefaultTimeout(12000);
+		const field = page.locator('[data-message][contenteditable="true"]').first();
+		await field.waitFor();
+		const mode = page.locator("[data-vim-mode]").first();
+		assert.equal(await mode.count(), 0);
+		async function toggle() {
+			await page.keyboard.press("ControlOrMeta+k");
+			await page.keyboard.type("Open your settings");
+			await page.getByText("Open your settings", { exact: true }).first().click();
+			await page.getByText("Preferences", { exact: true }).first().click();
+			await page.getByRole("switch", { name: /Vim motions/ }).click();
+			await page.keyboard.press("Escape");
+		}
+		await toggle();
+		await mode.waitFor();
+		await field.click();
+		assert.equal(await mode.textContent(), "INSERT");
+		// The suggestion list must receive Enter, even with Vim enabled.
+		await page.keyboard.type("@");
+		await page.locator("[data-message][data-popup-open]").waitFor();
+		await field.press("Enter");
+		await field.locator("[data-chip-id]").first().waitFor();
+		await page.keyboard.type("hello");
+		await field.press("Escape");
+		await page.keyboard.type("0d$");
+		assert.equal(await field.locator("[data-chip-id]").count(), 1);
+		assert.match((await field.textContent()) ?? "", /hello/);
+		await page.keyboard.type("A");
+		await field.press("ControlOrMeta+a");
+		await field.press("Backspace");
+		await page.keyboard.insertText("a\u{1f469}\u{1f3fd}\u200d\u{1f4bb}b");
+		await field.press("Escape");
+		await page.keyboard.type("hx");
+		assert.equal(await field.textContent(), "ab");
+		await page.keyboard.type("cc");
+		await page.keyboard.insertText(`${"row\n".repeat(80)}last`);
+		await field.press("Escape");
+		await page.keyboard.type("gg");
+		assert.ok(
+			await field.evaluate((el) => {
+				const rect = getSelection()?.getRangeAt(0).getBoundingClientRect();
+				return (
+					!!rect &&
+					rect.top >= 0 &&
+					rect.bottom <= innerHeight &&
+					rect.top >= (el.closest("[data-composer]")?.getBoundingClientRect().top ?? 0)
+				);
+			}),
+		);
+		await page.keyboard.type("cG");
+		await page.keyboard.type("one two");
+		await field.press("Enter");
+		await page.keyboard.type("three");
+		assert.equal(await field.textContent(), "one two\nthree");
+		await field.press("Escape");
+		assert.equal(await mode.textContent(), "NORMAL");
+		await page.keyboard.type("ggwciw");
+		await page.keyboard.type("new");
+		assert.equal(await field.textContent(), "one new\nthree");
+		await field.press("Escape");
+		await page.keyboard.type("Gdd");
+		assert.equal(await field.textContent(), "one new");
+		await page.keyboard.type("u");
+		assert.equal(await field.textContent(), "one new\nthree");
+		await field.press("Control+r");
+		assert.equal(await field.textContent(), "one new");
+		await page.keyboard.type("0ve");
+		assert.equal(await page.evaluate(() => getSelection()?.toString()), "one");
+		await field.press("Enter");
+		assert.equal(await field.textContent(), "one new");
+		await field.press("Escape");
+		await field.press("Enter");
+		await page.getByText("one new", { exact: true }).filter({ visible: true }).first().waitFor();
+		await page.waitForFunction(
+			() => document.querySelector("[data-message][contenteditable=true]")?.textContent === "",
+		);
+		await mode.waitFor();
+		assert.equal(await mode.textContent(), "INSERT");
+		await toggle();
+		await mode.waitFor({ state: "detached" });
+		assert.deepEqual(server.errors, []);
+	},
+);

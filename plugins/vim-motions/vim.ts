@@ -64,13 +64,15 @@ export class Vim {
 			return { cursor: insert && caret > 0 && s[caret - 1] !== "\n" ? caret - 1 : p };
 		}
 		if (this.mode === "INSERT") return;
-		if (key === "Enter") {
-			if (!visual && !pending) {
-				this.reset();
-				return "send";
-			}
+		if (!visual && !pending && key === " ") {
+			this.pending = "Space";
 			return;
 		}
+		if (!visual && ((!pending && key === "Enter") || (pending === "Space" && key === "w"))) {
+			this.reset();
+			return "send";
+		}
+		if (key === "Enter" || pending === "Space") return;
 		if (key === "u" || key === "Ctrl+r") {
 			if (!pending && !visual) return key === "u" ? "undo" : "redo";
 		}
@@ -92,9 +94,10 @@ export class Vim {
 			if (raw.length < 14) this.pending = raw;
 			return;
 		}
-		if (op && command === op) {
-			const last = n === 1 ? p : motion(s, p, "j", n - 1);
-			return this.operate(s, op, lines(s, p, last ?? p), true);
+		if ((op && command === op) || (!op && !visual && command === "D")) {
+			const last = n === 1 ? p : (motion(s, p, "j", n - 1) ?? p);
+			if (command === "D") return this.operate(s, "d", { start: p, end: endOf(s, last) });
+			return this.operate(s, op, lines(s, p, last), true);
 		}
 		if ((op || visual) && /^[ia].$/u.test(command)) {
 			const range = object(s, p, command.slice(1), command.startsWith("a"));

@@ -92,7 +92,37 @@ it("enters Insert at the requested position, including new lines", () => {
 		assert.equal(r.pos, pos);
 	}
 });
-it("submits only on a standalone Normal Enter and starts the next draft in Insert", () => {
+it("deletes through the line end with D, preserving newlines and the register", () => {
+	const s = "stay tail\nnext\nlast";
+	assert.equal(run(s, "wD").text, "stay \nnext\nlast");
+	assert.equal(run(s, "wDp").text, s);
+	assert.equal(run(s, "w2D").text, "stay \nlast");
+	assert.equal(run(s, "$D").text, "stay tai\nnext\nlast");
+	assert.equal(run("\ntext", "D").text, "\ntext");
+	assert.equal(run("text \ufffc", "D").text, "text \ufffc");
+	assert.equal(run("a b", "f ").pos, 1);
+});
+it("recognizes Space w only as a standalone Normal command", () => {
+	const v = new Vim();
+	const press = (key: string) => v.key(["x", " ", "y"], 0, key);
+	press(" ");
+	assert.notEqual(press("w"), "send");
+	press("Escape");
+	press(" ");
+	assert.equal(v.pending, "Space");
+	assert.equal(press("Enter"), undefined);
+	press(" ");
+	press("Escape");
+	assert.notEqual(press("w"), "send");
+	press("v");
+	press(" ");
+	assert.notEqual(press("w"), "send");
+	press("Escape");
+	press(" ");
+	assert.equal(press("w"), "send");
+	assert.equal(v.mode, "INSERT");
+});
+it("submits on a standalone Normal Enter and starts the next draft in Insert", () => {
 	const v = new Vim();
 	const s = ["a"];
 	const press = (key: string) => v.key(s, 0, key);

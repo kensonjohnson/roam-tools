@@ -1,5 +1,9 @@
 # Vim Motions changes
 
+## [0.3.0]
+
+- Use `jj` or `jk` to leave Insert mode, `Space` then `w` to send in Normal mode, and `D` to delete through the end of the line.
+
 ## [0.2.1]
 
 - Keep the Normal-mode block steady and hide the thin blinking caret behind it. Insert mode keeps the browser’s usual blink.

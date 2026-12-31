@@ -1,6 +1,6 @@
 # Vim Motions
 
-Edit desktop message drafts with Vim keys. Start in Insert mode, type a message and press **Enter** for a new line. Press **Esc**, then **Enter** to send. The badge beside **+** shows the mode and any unfinished command. Insert is gray with a thin caret, Normal is blue with a block cursor, and Visual is purple.
+Edit desktop message drafts with Vim keys. Start in Insert mode, type a message and press **Enter** for a new line. Press **Esc**, then **Enter** or **Space** followed by **w** to send. The badge beside **+** shows the mode and any unfinished command. Insert is gray with a thin caret, Normal is blue with a block cursor, and Visual is purple.
 
 The matching badge beside the microphone (or Send) shows `line:column`, starting at `1:1`. A wrapped line is still one line. An emoji or a file link counts as one character. When an upload becomes a link, the plugin preserves the caret so you can keep typing after the link or wherever you moved it.
 
@@ -12,7 +12,9 @@ Install the plugin as described in the [repository README](../../README.md). In 
 
 | Action | Keys |
 | --- | --- |
-| Enter Normal mode or cancel a pending command | `Esc` |
+| Leave Insert mode | `Esc`, `jj`, `jk` |
+| Cancel a pending command | `Esc` |
+| Send in Normal mode | `Enter` or `Space` then `w` |
 | Insert before or after the cursor, at the first nonblank or at the end of a line | `i`, `a`, `I`, `A` |
 | Open a line below or above | `o`, `O` |
 | Move by character, logical line or word | `h j k l`, `w b e` |
@@ -20,11 +22,14 @@ Install the plugin as described in the [repository README](../../README.md). In 
 | Find a character on this line, repeat or reverse | `f F t T`, `;`, `,` |
 | Select characters or lines | `v`, `V` |
 | Delete, change or yank a motion or selection | `d`, `c`, `y` |
+| Delete from the cursor through the end of the line | `D` (like `d$`) |
 | Delete, change or yank a line | `dd`, `cc`, `yy` |
 | Delete or replace a character, paste after or before | `x`, `r`, `p`, `P` |
 | Undo or redo a native edit | `u`, `Ctrl+r` |
 
-Try `3w`, `2dd`, `d3w`, `ciw`, `daw`, `ci"` or `di(`. Inner and around objects cover words, quotes, backticks and paired brackets. There is no command line or leader key.
+Try `3w`, `2dd`, `d3w`, `ciw`, `daw`, `ci"` or `di(`. Inner and around objects cover words, quotes, backticks and paired brackets. There is no command line.
+
+Type `jj` or `jk` within 300 ms to escape. A lone `j` appears after that delay or as soon as you type another key. To type either pair literally, pause after the first `j`. In Normal mode, Space is the leader. The badge shows **Space** for one second while it waits for `w`. Press Esc to cancel.
 
 **Enter** does not send in Visual mode or during a pending command. Suggestion lists and input methods get their own keys first. With an empty draft and a running agent, **Esc** keeps Roam's Stop action. Clicking the field or leaving it returns to Insert mode. Roam's Send button and modified Enter shortcuts still work.
 

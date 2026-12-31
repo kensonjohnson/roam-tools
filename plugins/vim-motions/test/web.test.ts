@@ -7,7 +7,7 @@ import { owner, TEST_MODEL_PROVIDER, testHarness, testServer } from "@earendil-w
 import { chromium } from "playwright";
 
 it(
-	"uses the real composer for modal edits and only submits on Normal Enter",
+	"uses the real composer for modal edits, Insert escapes and Normal send shortcuts",
 	{ skip: process.env.BROWSER_TEST !== "1" },
 	async (t) => {
 		const server = await testServer(
@@ -68,6 +68,31 @@ it(
 		assert.ok(counter.x > badge.x + badge.width && counter.x + counter.width <= send.x);
 		assert.equal(Math.round(badge.y), Math.round(counter.y));
 		await at("1:1");
+		await page.keyboard.type("just a job");
+		assert.equal(await field.textContent(), "just a job");
+		await page.keyboard.type("jj");
+		assert.equal(await mode.textContent(), "NORMAL");
+		assert.equal(await field.textContent(), "just a job");
+		await page.keyboard.type("0wD");
+		assert.equal(await field.textContent(), "just ");
+		await page.keyboard.type("u");
+		assert.equal(await field.textContent(), "just a job");
+		await page.keyboard.type("Ajk");
+		assert.equal(await mode.textContent(), "NORMAL");
+		assert.equal(await field.textContent(), "just a job");
+		await page.keyboard.press("Space");
+		assert.equal(await mode.textContent(), "NORMAL · Space");
+		await page.waitForFunction(() => document.querySelector("[data-vim-mode]")?.textContent === "NORMAL");
+		await page.keyboard.type("w");
+		assert.equal(await field.textContent(), "just a job");
+		await page.keyboard.type("Aj");
+		await page.waitForFunction(
+			() => document.querySelector("[data-message][contenteditable=true]")?.textContent === "just a jobj",
+		);
+		await page.keyboard.type("k");
+		assert.equal(await field.textContent(), "just a jobjk");
+		await field.press("ControlOrMeta+a");
+		await field.press("Backspace");
 		// Let Roam finish replacing the temporary upload with a real file chip
 		// before typing. Neither the clipboard nor a live sign-in is involved.
 		await page.keyboard.insertText("before after\nnext line\nend");
@@ -193,6 +218,14 @@ it(
 		assert.notEqual(await caret(), "rgba(0, 0, 0, 0)");
 		assert.equal(await field.getAttribute("data-vim-block"), null);
 		assert.equal(await animation(), "auto");
+		await page.keyboard.type("jk");
+		await page.keyboard.press("Space");
+		await page.keyboard.press("w");
+		await page.getByText("test", { exact: true }).filter({ visible: true }).first().waitFor();
+		await page.waitForFunction(
+			() => document.querySelector("[data-message][contenteditable=true]")?.textContent === "",
+		);
+		assert.equal(await mode.textContent(), "INSERT");
 		assert.deepEqual(server.errors, []);
 	},
 );

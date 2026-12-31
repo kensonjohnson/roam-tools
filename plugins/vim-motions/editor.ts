@@ -152,11 +152,28 @@ export function attach(
 		if (!nativeBlock) block();
 	}
 
+	// Hold the first j briefly so an escape never enters the draft or undo history.
+	let jTimer: number | undefined;
+	let leaderTimer: number | undefined;
+	function flushJ() {
+		if (jTimer === undefined) return;
+		window.clearTimeout(jTimer);
+		jTimer = undefined;
+		actions.insert("j");
+	}
 	function display() {
+		window.clearTimeout(leaderTimer);
+		if (vim.pending === "Space")
+			leaderTimer = window.setTimeout(() => {
+				vim.pending = "";
+				display();
+			}, 1000);
+
 		show(vim.pending ? `${vim.mode} · ${vim.pending}` : vim.mode);
 		if (!nativeBlock) block();
 	}
 	function reset() {
+		flushJ();
 		saved = undefined;
 		vim.reset();
 		display();
@@ -165,22 +182,38 @@ export function attach(
 		if (vim.mode !== "INSERT") reset();
 	}
 	function down(event: KeyboardEvent) {
-		if (
+		const bypass =
 			event.defaultPrevented ||
 			event.isComposing ||
 			event.keyCode === 229 ||
 			field.inert ||
 			field.matches("[data-composing],[data-popup-open]") ||
 			event.metaKey ||
-			event.altKey
-		)
+			event.altKey;
+		const plain = !bypass && !event.ctrlKey && !event.shiftKey && !event.repeat;
+		const escapePair = plain && jTimer !== undefined && (event.key === "j" || event.key === "k");
+		if (escapePair) {
+			window.clearTimeout(jTimer);
+			jTimer = undefined;
+		} else flushJ();
+		if (vim.pending === "Space" && !plain) {
+			vim.pending = "";
+			display();
+		}
+		if (bypass) return;
+		if (plain && vim.mode === "INSERT" && event.key === "j" && !escapePair) {
+			event.preventDefault();
+			event.stopPropagation();
+			jTimer = window.setTimeout(flushJ, 300);
 			return;
+		}
 		const redo = event.ctrlKey && event.key === "r" && vim.mode !== "INSERT";
 		if (event.ctrlKey && !redo) return;
-		const key = redo ? "Ctrl+r" : event.key;
+		const key = escapePair ? "Escape" : redo ? "Ctrl+r" : event.key;
 		if (event.shiftKey && key === "Enter") return;
 		if (
 			key === "Escape" &&
+			!escapePair &&
 			!actions.getValue().length &&
 			!vim.pending &&
 			field.closest("[data-composer]")?.querySelector("[data-composer-stop]")
@@ -201,6 +234,7 @@ export function attach(
 		}
 		event.preventDefault();
 		event.stopPropagation();
+		if (key === " " && !plain && !vim.pending) return;
 		if (key === "Enter" && vim.mode === "INSERT") {
 			if (!event.repeat) actions.insert("\n");
 			return;
@@ -244,10 +278,20 @@ export function attach(
 	field.addEventListener("focus", track);
 	track();
 	field.addEventListener("keydown", down, true);
+	document.addEventListener("pointerdown", flushJ, true);
+	field.addEventListener("beforeinput", flushJ, true);
+	field.addEventListener("compositionstart", flushJ, true);
+	window.addEventListener("pagehide", flushJ);
 	field.addEventListener("blur", reset);
 	field.addEventListener("input", edited);
 	field.addEventListener("pointerdown", reset);
 	return () => {
+		window.clearTimeout(leaderTimer);
+		flushJ();
+		document.removeEventListener("pointerdown", flushJ, true);
+		field.removeEventListener("beforeinput", flushJ, true);
+		field.removeEventListener("compositionstart", flushJ, true);
+		window.removeEventListener("pagehide", flushJ);
 		observer.disconnect();
 		resize?.disconnect();
 		if (!nativeBlock) clearBlock();

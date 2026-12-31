@@ -12,7 +12,7 @@ const messages = vimPlugin.messages({
 	en: {
 		group: "Message composer",
 		title: "Vim motions",
-		hint: "On desktop, press Esc for Normal mode and i for Insert mode. Enter sends in Normal mode and adds a line in Insert mode.",
+		hint: "On desktop, Esc, jj or jk enters Normal mode. Press Enter or Space then w to send. Press i for Insert mode, where Enter adds a line.",
 	},
 });
 export default defineFacet((_host, self) => {

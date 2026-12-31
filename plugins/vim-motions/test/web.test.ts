@@ -108,7 +108,9 @@ it(
 		await field.press("Escape");
 		await at("1:3");
 		const shape = () => field.evaluate((f) => getComputedStyle(f).getPropertyValue("caret-shape"));
+		const animation = () => field.evaluate((f) => getComputedStyle(f).getPropertyValue("caret-animation"));
 		assert.equal(await shape(), "block");
+		assert.equal(await animation(), "manual");
 		await page.keyboard.type("hx");
 		assert.equal(await field.textContent(), "ab");
 		await page.keyboard.type("cc");
@@ -133,6 +135,7 @@ it(
 		assert.equal(await field.textContent(), "one two\nthree");
 		await at("2:6");
 		assert.notEqual(await shape(), "block");
+		assert.equal(await animation(), "auto");
 		await field.press("Escape");
 		assert.equal(await mode.textContent(), "NORMAL");
 		await at("2:5");
@@ -167,6 +170,29 @@ it(
 		assert.equal(await mode.textContent(), "INSERT");
 		await toggle();
 		await mode.waitFor({ state: "detached" });
+		// Exercise the overlay used by engines without a steady native block.
+		await page.evaluate(() => {
+			const supports = CSS.supports.bind(CSS);
+			CSS.supports = (condition: string, value?: string) =>
+				condition.includes("caret-shape")
+					? false
+					: value === undefined
+						? supports(condition)
+						: supports(condition, value);
+		});
+		await toggle();
+		await mode.waitFor();
+		await field.click();
+		await page.keyboard.type("test");
+		await field.press("Escape");
+		await at("1:4");
+		const caret = () => field.evaluate((f) => getComputedStyle(f).caretColor);
+		assert.equal(await caret(), "rgba(0, 0, 0, 0)");
+		assert.notEqual(await field.evaluate((f) => getComputedStyle(f, "::after").transform), "none");
+		await field.press("i");
+		assert.notEqual(await caret(), "rgba(0, 0, 0, 0)");
+		assert.equal(await field.getAttribute("data-vim-block"), null);
+		assert.equal(await animation(), "auto");
 		assert.deepEqual(server.errors, []);
 	},
 );

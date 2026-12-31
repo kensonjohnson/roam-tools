@@ -1,5 +1,9 @@
 # Vim Motions changes
 
+## [0.2.1]
+
+- Keep the Normal-mode block steady and hide the thin blinking caret behind it. Insert mode keeps the browser’s usual blink.
+
 ## [0.2.0]
 
 - Move the mode and pending command beside Attach. Show the current line and column next to the right-hand controls.

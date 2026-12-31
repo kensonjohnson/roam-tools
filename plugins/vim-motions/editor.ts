@@ -96,18 +96,23 @@ export function attach(
 	locate: (position: string) => void,
 ) {
 	const vim = new Vim();
-	const nativeBlock = CSS.supports("caret-shape", "block");
+	const nativeBlock = CSS.supports("(caret-shape: block) and (caret-animation: manual)");
 	let saved: { value: Value; caret: number } | undefined;
 	// Older engines can paint a translucent block without selecting or
 	// inserting anything into the editable field.
-	function block() {
+	function clearBlock() {
+		field.removeAttribute("data-vim-block");
 		field.style.removeProperty("--vim-block");
+	}
+	function block() {
+		clearBlock();
 		if (vim.mode !== "NORMAL" || document.activeElement !== field) return;
 		const sel = document.getSelection();
 		if (!sel?.isCollapsed || !sel.rangeCount || !field.contains(sel.focusNode)) return;
 		const rect = sel.getRangeAt(0).getBoundingClientRect();
 		if (!rect.height) return;
 		const box = field.getBoundingClientRect();
+		field.setAttribute("data-vim-block", "");
 		field.style.setProperty("--vim-block", `translate(${rect.left - box.left}px,${rect.top - box.top}px)`);
 	}
 	function track() {
@@ -245,7 +250,7 @@ export function attach(
 	return () => {
 		observer.disconnect();
 		resize?.disconnect();
-		if (!nativeBlock) field.style.removeProperty("--vim-block");
+		if (!nativeBlock) clearBlock();
 		document.removeEventListener("selectionchange", track);
 		field.removeEventListener("focus", track);
 		field.removeEventListener("keydown", down, true);

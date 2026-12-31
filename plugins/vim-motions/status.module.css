@@ -56,6 +56,7 @@
 
 [data-composer-field]:has(.mode[data-vim-mode="NORMAL"]) [data-message] {
 	caret-shape: block;
+	caret-animation: manual;
 	caret-color: #88a1ff;
 }
 
@@ -71,16 +72,19 @@
 	caret-shape: bar;
 }
 
-@supports not (caret-shape: block) {
-	[data-composer-field]:has(.mode[data-vim-mode="NORMAL"]) [data-message]:focus::after {
-		content: "";
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 0.6em;
-		height: 1.25em;
-		transform: var(--vim-block, scale(0));
-		background: #88a1ff80;
-		pointer-events: none;
-	}
+/* Hide the browser's bar only while the fallback block has a measured position. */
+[data-composer-field]:has(.mode[data-vim-mode="NORMAL"]) [data-message][data-vim-block]:focus {
+	caret-color: transparent;
+}
+
+[data-composer-field]:has(.mode[data-vim-mode="NORMAL"]) [data-message][data-vim-block]:focus::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 0.6em;
+	height: 1.25em;
+	transform: var(--vim-block, scale(0));
+	background: #88a1ff80;
+	pointer-events: none;
 }

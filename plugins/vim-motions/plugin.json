@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "kenson.vim",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"title": "Vim Motions",
 	"description": "Edit message drafts with Vim motions. Enter adds a line in Insert mode and sends in Normal mode.",
 	"requires": ["pi.preferences", "pi.transcript"]

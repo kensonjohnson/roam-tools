@@ -23,6 +23,9 @@ export class Vim {
 	private anchor = 0;
 	private head = 0;
 	private column: number | undefined;
+	get visualCursor() {
+		return this.mode === "VISUAL" || this.mode === "V-LINE" ? this.head : undefined;
+	}
 	private find?: Find;
 	private register?: { text: string; line: boolean; size: number };
 

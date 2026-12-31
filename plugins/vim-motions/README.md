@@ -1,6 +1,8 @@
 # Vim Motions
 
-Edit desktop message drafts with Vim keys. Start in Insert mode, type a message and press **Enter** for a new line. Press **Esc**, then **Enter** to send. The mode and any unfinished command appear below the composer.
+Edit desktop message drafts with Vim keys. Start in Insert mode, type a message and press **Enter** for a new line. Press **Esc**, then **Enter** to send. The badge beside **+** shows the mode and any unfinished command. Insert is gray with a thin caret, Normal is blue with a block cursor, and Visual is purple.
+
+The matching badge beside the microphone (or Send) shows `line:column`, starting at `1:1`. A wrapped line is still one line. An emoji or a file link counts as one character. When an upload becomes a link, the plugin preserves the caret so you can keep typing after the link or wherever you moved it.
 
 ## Setup
 

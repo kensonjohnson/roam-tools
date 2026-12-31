@@ -1,0 +1,86 @@
+/* The controls slot flattens its wrappers into a flex row. Leave the native buttons
+   in place and put the flexible gap before the position instead of after Attach. */
+[data-composer-field]:has(.mode:not(:empty)) [data-composer-attach] {
+	order: -4;
+	margin-inline-end: 0;
+}
+
+[data-composer-field]:has(.mode:not(:empty)) [data-composer-chat-mode] {
+	order: -2;
+	margin-inline-end: 0;
+}
+
+.mode,
+.position {
+	display: inline-block;
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	padding: 0 0.48em;
+	border-radius: 2px;
+	background: #c8c8c8;
+	color: #1b1b22;
+	font:
+		700 0.75rem / 1.5 "SFMono-Regular",
+		Menlo,
+		Consolas,
+		monospace;
+	white-space: nowrap;
+	text-align: center;
+	user-select: none;
+}
+
+.mode {
+	order: -3;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mode:empty {
+	display: none;
+}
+
+.position {
+	order: -1;
+	margin-inline-start: auto;
+}
+
+.mode[data-vim-mode="NORMAL"],
+.position[data-vim-position="NORMAL"] {
+	background: #88a1ff;
+}
+
+.mode[data-vim-mode^="V"],
+.position[data-vim-position^="V"] {
+	background: #ae8afa;
+}
+
+[data-composer-field]:has(.mode[data-vim-mode="NORMAL"]) [data-message] {
+	caret-shape: block;
+	caret-color: #88a1ff;
+}
+
+@container (inline-size < 22rem) {
+	.mode,
+	.position {
+		font-size: 0.6875rem;
+		padding-inline: 0.3em;
+	}
+}
+
+[data-composer-field]:has(.mode[data-vim-mode="INSERT"]) [data-message] {
+	caret-shape: bar;
+}
+
+@supports not (caret-shape: block) {
+	[data-composer-field]:has(.mode[data-vim-mode="NORMAL"]) [data-message]:focus::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 0.6em;
+		height: 1.25em;
+		transform: var(--vim-block, scale(0));
+		background: #88a1ff80;
+		pointer-events: none;
+	}
+}

@@ -52,6 +52,45 @@ it(
 		await mode.waitFor();
 		await field.click();
 		assert.equal(await mode.textContent(), "INSERT");
+		const position = page.locator("[data-vim-position]").first();
+		const at = async (value: string) =>
+			page.waitForFunction(
+				(expected) => document.querySelector("[data-vim-position]")?.textContent === expected,
+				value,
+			);
+		const group = page.locator("[data-composer-field]").first();
+		const plus = await group.locator("[data-composer-attach]").boundingBox();
+		const badge = await group.locator("[data-vim-mode]").boundingBox();
+		const counter = await group.locator("[data-vim-position]").boundingBox();
+		const send = await group.locator("[data-composer-send]").boundingBox();
+		assert.ok(plus && badge && counter && send);
+		assert.ok(plus.x + plus.width <= badge.x && badge.x - plus.x - plus.width < 16);
+		assert.ok(counter.x > badge.x + badge.width && counter.x + counter.width <= send.x);
+		assert.equal(Math.round(badge.y), Math.round(counter.y));
+		await at("1:1");
+		// Let Roam finish replacing the temporary upload with a real file chip
+		// before typing. Neither the clipboard nor a live sign-in is involved.
+		await page.keyboard.insertText("before after\nnext line\nend");
+		await field.evaluate((f) => getSelection()?.collapse(f.firstChild, 7));
+		await at("1:8");
+		await field.evaluate(async (f) => {
+			const canvas = document.createElement("canvas");
+			canvas.width = canvas.height = 4;
+			const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+			if (!blob) throw new Error("PNG unavailable");
+			const dt = new DataTransfer();
+			dt.items.add(new File([blob], "image.png", { type: "image/png" }));
+			f.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }));
+		});
+		await field.locator("[data-mention-type='pi.files.file']").first().waitFor();
+		await at("1:10");
+		await page.keyboard.type("X");
+		assert.equal(
+			await field.evaluate((f) => f.lastChild?.textContent?.replaceAll("\u200b", "")),
+			" Xafter\nnext line\nend",
+		);
+		await field.press("ControlOrMeta+a");
+		await field.press("Backspace");
 		// The suggestion list must receive Enter, even with Vim enabled.
 		await page.keyboard.type("@");
 		await page.locator("[data-message][data-popup-open]").waitFor();
@@ -67,6 +106,9 @@ it(
 		await field.press("Backspace");
 		await page.keyboard.insertText("a\u{1f469}\u{1f3fd}\u200d\u{1f4bb}b");
 		await field.press("Escape");
+		await at("1:3");
+		const shape = () => field.evaluate((f) => getComputedStyle(f).getPropertyValue("caret-shape"));
+		assert.equal(await shape(), "block");
 		await page.keyboard.type("hx");
 		assert.equal(await field.textContent(), "ab");
 		await page.keyboard.type("cc");
@@ -89,8 +131,14 @@ it(
 		await field.press("Enter");
 		await page.keyboard.type("three");
 		assert.equal(await field.textContent(), "one two\nthree");
+		await at("2:6");
+		assert.notEqual(await shape(), "block");
 		await field.press("Escape");
 		assert.equal(await mode.textContent(), "NORMAL");
+		await at("2:5");
+		const color = () => mode.evaluate((el) => getComputedStyle(el).backgroundColor);
+		const normal = await color();
+		assert.equal(normal, await position.evaluate((el) => getComputedStyle(el).backgroundColor));
 		await page.keyboard.type("ggwciw");
 		await page.keyboard.type("new");
 		assert.equal(await field.textContent(), "one new\nthree");
@@ -103,6 +151,10 @@ it(
 		assert.equal(await field.textContent(), "one new");
 		await page.keyboard.type("0ve");
 		assert.equal(await page.evaluate(() => getSelection()?.toString()), "one");
+		await at("1:3");
+		assert.notEqual(await color(), normal);
+		await page.keyboard.type("V");
+		await at("1:3");
 		await field.press("Enter");
 		assert.equal(await field.textContent(), "one new");
 		await field.press("Escape");

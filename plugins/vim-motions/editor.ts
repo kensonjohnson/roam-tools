@@ -1,5 +1,5 @@
 import type { Composer } from "@earendil-works/elanor-react";
-import { normal } from "./motions.ts";
+import { normal, startOf } from "./motions.ts";
 import { Vim } from "./vim.ts";
 
 type Actions = ReturnType<typeof Composer.useActions>;
@@ -66,12 +66,93 @@ function snapshot(field: HTMLElement, actions: Actions) {
 	};
 }
 
-export function attach(field: HTMLElement, actions: Actions, show: (mode: string) => void) {
+type Value = ReturnType<Actions["getValue"]>;
+function upload(item: Value[number]) {
+	return typeof item !== "string" && "kind" in item && item.kind === "upload";
+}
+
+// Roam replaces the upload with a new chip id. The host treats this as a
+// new draft and selects its end. Only restore across that exact substitution.
+function landed(before: Value, after: Value) {
+	let changed = false;
+	return (
+		before.length === after.length &&
+		before.every((item, i) => {
+			const next = after[i];
+			if (typeof item === "string" || typeof next === "string" || !next) return item === next;
+			if (item.id === next.id) return true;
+			if (!upload(item) || !("kind" in next) || next.kind !== "mention") return false;
+			changed = true;
+			return true;
+		}) &&
+		changed
+	);
+}
+
+export function attach(
+	field: HTMLElement,
+	actions: Actions,
+	show: (mode: string) => void,
+	locate: (position: string) => void,
+) {
 	const vim = new Vim();
+	const nativeBlock = CSS.supports("caret-shape", "block");
+	let saved: { value: Value; caret: number } | undefined;
+	// Older engines can paint a translucent block without selecting or
+	// inserting anything into the editable field.
+	function block() {
+		field.style.removeProperty("--vim-block");
+		if (vim.mode !== "NORMAL" || document.activeElement !== field) return;
+		const sel = document.getSelection();
+		if (!sel?.isCollapsed || !sel.rangeCount || !field.contains(sel.focusNode)) return;
+		const rect = sel.getRangeAt(0).getBoundingClientRect();
+		if (!rect.height) return;
+		const box = field.getBoundingClientRect();
+		field.style.setProperty("--vim-block", `translate(${rect.left - box.left}px,${rect.top - box.top}px)`);
+	}
+	function track() {
+		if (document.activeElement !== field || field.inert || field.hasAttribute("data-composing")) {
+			saved = undefined;
+			return;
+		}
+		const selection = document.getSelection();
+		if (!selection) return;
+		const node = selection.focusNode;
+		// Plain typing only needs the current line. Don't build a motion map for
+		// every character of a long draft on each keystroke.
+		if (vim.mode === "INSERT" && node instanceof Text && node === field.firstChild && !node.nextSibling) {
+			saved = undefined;
+			const lines = node.data.slice(0, selection.focusOffset).split("\n");
+			const line = lines.at(-1) ?? "";
+			let column = 1;
+			for (const part of graphemes.segment(line)) if (part.segment !== "\u200b") column++;
+			locate(`${lines.length}:${column}`);
+			return;
+		}
+		const current = snapshot(field, actions);
+		if (!current) return;
+		const value = actions.getValue();
+		const { chars } = current;
+		let caret = current.caret;
+		if (saved && selection.isCollapsed && caret === chars.length && landed(saved.value, value)) {
+			caret = saved.caret;
+			current.select(caret);
+		}
+		saved = selection.isCollapsed && value.some(upload) ? { value, caret } : undefined;
+		caret = vim.visualCursor ?? (vim.mode === "NORMAL" ? normal(chars, caret) : caret);
+		const start = startOf(chars, caret);
+		let line = 1;
+		for (let i = 0; i < start; i++) if (chars[i] === "\n") line++;
+		locate(`${line}:${caret - start + 1}`);
+		if (!nativeBlock) block();
+	}
+
 	function display() {
 		show(vim.pending ? `${vim.mode} · ${vim.pending}` : vim.mode);
+		if (!nativeBlock) block();
 	}
 	function reset() {
+		saved = undefined;
 		vim.reset();
 		display();
 	}
@@ -150,11 +231,23 @@ export function attach(field: HTMLElement, actions: Actions, show: (mode: string
 		if (after) after.select(vim.mode === "INSERT" ? cursor : normal(after.chars, cursor));
 	}
 	display();
+	const resize = nativeBlock ? undefined : new ResizeObserver(block);
+	resize?.observe(field);
+	const observer = new MutationObserver(track);
+	observer.observe(field, { childList: true });
+	document.addEventListener("selectionchange", track);
+	field.addEventListener("focus", track);
+	track();
 	field.addEventListener("keydown", down, true);
 	field.addEventListener("blur", reset);
 	field.addEventListener("input", edited);
 	field.addEventListener("pointerdown", reset);
 	return () => {
+		observer.disconnect();
+		resize?.disconnect();
+		if (!nativeBlock) field.style.removeProperty("--vim-block");
+		document.removeEventListener("selectionchange", track);
+		field.removeEventListener("focus", track);
 		field.removeEventListener("keydown", down, true);
 		field.removeEventListener("blur", reset);
 		field.removeEventListener("input", edited);

@@ -6,6 +6,7 @@ import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/
 import { useLayoutEffect, useRef, useState } from "react";
 import { attach } from "./editor.ts";
 import { VimEnabled, vimPlugin } from "./plugin.ts";
+import styles from "./status.module.css";
 
 const messages = vimPlugin.messages({
 	en: {
@@ -23,7 +24,7 @@ export default defineFacet((_host, self) => {
 		description: messages.message("hint"),
 		component: VimEnabledRow,
 	});
-	composerPart(self, { slot: "below", part: vimPlugin.id("mode"), component: Mode });
+	composerPart(self, { slot: "controls", part: vimPlugin.id("mode"), component: Mode });
 });
 
 function VimEnabledRow(named: PreferenceControlProps) {
@@ -58,21 +59,24 @@ function Indicator() {
 	const marker = useRef<HTMLElement>(null);
 	const actions = Composer.useActions();
 	const [mode, show] = useState("");
+	const [position, locate] = useState("1:1");
 	useLayoutEffect(() => {
-		const panel = marker.current?.closest("[data-composer-below]")?.previousElementSibling;
-		const field = panel?.matches("[data-composer]")
-			? panel.querySelector<HTMLElement>("[data-message][contenteditable=true]")
-			: null;
-		if (field) return attach(field, actions, show);
+		const field = marker.current
+			?.closest("[data-composer-field]")
+			?.querySelector<HTMLElement>("[data-message][contenteditable=true]");
+		if (field) return attach(field, actions, show, locate);
 	}, [actions]);
+	const state = mode.split(" ")[0];
 	return (
-		<small
-			ref={marker}
-			data-vim-mode=""
-			aria-live="polite"
-			style={{ fontFamily: "monospace", fontSize: "0.75rem", letterSpacing: "0.06em" }}
-		>
-			{mode}
-		</small>
+		<>
+			<small ref={marker} className={styles.mode} data-vim-mode={state} aria-live="polite">
+				{mode}
+			</small>
+			{mode && (
+				<small className={styles.position} data-vim-position={state} title="Line:column">
+					{position}
+				</small>
+			)}
+		</>
 	);
 }

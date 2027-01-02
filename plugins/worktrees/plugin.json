@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "kenson.worktrees",
+	"title": "Worktrees",
+	"version": "0.2.0",
+	"description": "Manage Git worktrees and start project sessions in new or existing checkouts.",
+	"icon": "call_split",
+	"requires": ["pi.coding", "pi.environments", "pi.sessions", "pi.harness", "pi.chrome", "pi.commands", "pi.providers"]
+}

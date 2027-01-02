@@ -30,7 +30,8 @@
 		"./ponytail/contract": "./plugins/ponytail/contract.ts",
 		"./subagent-policy/contract": "./plugins/subagent-policy/contract.ts",
 		"./slack/contract": "./plugins/slack/contract.ts",
-		"./browser-tools/contract": "./plugins/browser-tools/contract.ts"
+		"./browser-tools/contract": "./plugins/browser-tools/contract.ts",
+		"./worktrees/contract": "./plugins/worktrees/contract.ts"
 	},
 	"engines": {
 		"node": ">=26.15.1"

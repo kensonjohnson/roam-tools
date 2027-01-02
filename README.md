@@ -14,6 +14,7 @@ Native [Pi Roam](https://pi.dev/) plugins:
 - [Subagent Policy](plugins/subagent-policy/README.md) lets you choose OpenAI Codex model families and thinking levels by task, with project and session overrides.
 - [Terminal Typography](plugins/terminal-typography/README.md) — Choose a local font, size and programming ligatures for the Terminals pane.
 - [Vim Motions](plugins/vim-motions/README.md) adds optional Vim editing to desktop messages. Enter adds a line in Insert mode and sends in Normal mode.
+- [Worktrees](plugins/worktrees/README.md) manages Git worktrees and starts project sessions in new or existing checkouts.
 
 ## Skills
 

@@ -1,0 +1,137 @@
+.form,
+.name {
+	display: grid;
+	gap: 12px;
+	min-inline-size: 0;
+	grid-template-columns: minmax(0, 1fr);
+}
+.header {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.header strong {
+	margin-inline-end: auto;
+}
+.checkout {
+	min-inline-size: 0;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	padding-block-start: 12px;
+	overflow-wrap: anywhere;
+}
+.row {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	min-inline-size: 0;
+	min-block-size: 26px;
+	cursor: pointer;
+}
+.row input {
+	margin: 0;
+}
+.row:has(input:disabled) {
+	cursor: default;
+}
+.row strong {
+	margin-inline-end: 0;
+	min-inline-size: 0;
+}
+.row small,
+.path,
+.session small,
+.identity div {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+.path,
+.session,
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.path {
+	margin-inline-start: 21px;
+}
+.path bdi {
+	min-inline-size: 0;
+}
+.path button {
+	flex-shrink: 0;
+}
+.sessions {
+	display: grid;
+	gap: 4px;
+	overflow-wrap: anywhere;
+	font: var(--semantic-typography-ui-secondary);
+}
+.checkout .sessions {
+	margin-block-start: 6px;
+	margin-inline-start: 18px;
+}
+.session,
+.actions {
+	flex-wrap: wrap;
+}
+.session .open {
+	max-inline-size: 100%;
+	min-inline-size: 0;
+	white-space: normal;
+	text-align: start;
+	font: var(--semantic-typography-ui-secondary);
+}
+.session .open bdi {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+.actions {
+	justify-content: flex-end;
+	gap: 8px;
+}
+.name {
+	gap: 6px;
+}
+
+.name select {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	padding: 8px;
+	color: inherit;
+	font: inherit;
+	background: transparent;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 6px;
+}
+.preview,
+.form > small {
+	overflow-wrap: anywhere;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.preview {
+	padding-inline-start: 10px;
+	border-inline-start: 2px solid var(--semantic-color-border-secondary);
+}
+
+.archive {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+.facts {
+	display: grid;
+	gap: 4px;
+	font: var(--semantic-typography-ui-secondary);
+}
+.identity {
+	overflow-wrap: anywhere;
+	border-block: 1px solid var(--semantic-color-border-secondary);
+	padding-block: 12px;
+}
+.identity div {
+	margin-block-start: 4px;
+}
